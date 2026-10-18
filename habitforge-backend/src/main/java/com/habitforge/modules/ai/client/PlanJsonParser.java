@@ -17,7 +17,7 @@ import java.util.Set;
 
 /**
  * AI 草稿的业务校验层（JSON 提取/反序列化已由 BeanOutputConverter 完成, 本类纯静态可单测）：
- * HH:mm 解析、start<end、type 白名单外→OTHER、habitId/subjectId/chapterId ∉ 候选集→null（防幻觉白名单）、
+ * HH:mm 解析、start<end、type 白名单外→OTHER、habitId ∉ 候选集→null（防幻觉白名单）、
  * title 截 30、按 start 去重、超 maxBlocks 截断；单条不合格丢弃不整体失败；有效块 < minBlocks 抛 6005
  */
 public final class PlanJsonParser {
@@ -29,8 +29,6 @@ public final class PlanJsonParser {
 
     public static List<PlanBlock> parse(PlanDraft draft,
                                         Set<String> habitIdCandidates,
-                                        Set<String> subjectIdCandidates,
-                                        Set<String> chapterIdCandidates,
                                         int minBlocks,
                                         int maxBlocks) {
         if (draft == null || draft.blocks() == null || draft.blocks().isEmpty()) {
@@ -63,8 +61,6 @@ public final class PlanJsonParser {
             block.setStartTime(start);
             block.setEndTime(end);
             block.setHabitId(whitelist(b.habitId(), habitIdCandidates));
-            block.setSubjectId(whitelist(b.subjectId(), subjectIdCandidates));
-            block.setChapterId(whitelist(b.chapterId(), chapterIdCandidates));
             block.setStatus("PROPOSED");
             block.setSource("AI");
             block.setSortOrder(0);

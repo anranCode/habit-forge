@@ -102,7 +102,7 @@ public class AiScheduleServiceImpl implements AiScheduleService {
             List<PlanBlock> blocks;
             try {
                 PlanDraft draft = promptTemplate.convert(result.content());
-                blocks = PlanJsonParser.parse(draft, context.habitIds(), context.subjectIds(), context.chapterIds(),
+                blocks = PlanJsonParser.parse(draft, context.habitIds(),
                         aiProperties.getMinBlocks(), aiProperties.getMaxBlocks());
             } catch (Exception e) {
                 // 解析失败 token 已耗: 不退额度, 但仍留流水+原始输出排障

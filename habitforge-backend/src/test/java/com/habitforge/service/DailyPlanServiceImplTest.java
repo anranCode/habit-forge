@@ -25,9 +25,6 @@ import com.habitforge.modules.checkin.entity.Checkin;
 import com.habitforge.modules.checkin.service.CheckinService;
 import com.habitforge.modules.habit.dto.HabitResponseDTO;
 import com.habitforge.modules.habit.service.HabitService;
-import com.habitforge.modules.study.dto.OverviewResponse;
-import com.habitforge.modules.study.dto.SubjectResponse;
-import com.habitforge.modules.study.service.StudyOverviewService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,8 +78,6 @@ class DailyPlanServiceImplTest {
     private HabitService habitService;
     @Mock
     private CheckinService checkinService;
-    @Mock
-    private StudyOverviewService studyOverviewService;
     /** getUsage 读额度真源(Redis 计数器); 缺省 Mockito 对 int 返回 0 = 今日未用 */
     @Mock
     private RedisUtil redisUtil;
@@ -107,12 +102,10 @@ class DailyPlanServiceImplTest {
     void setUp() {
         props = new AiProperties();
         service = new DailyPlanServiceImpl(planMapper, blockMapper, freeSlotMapper, generationMapper,
-                habitService, checkinService, studyOverviewService, props, redisUtil, transactionManager);
+                habitService, checkinService, props, redisUtil, transactionManager);
         // 响应富化公共桩（各用例按需覆盖）
         lenient().when(habitService.listMine(eq(USER), anyBoolean())).thenReturn(
                 List.of(HabitResponseDTO.builder().id("h1").name("晨跑").build()));
-        lenient().when(studyOverviewService.overview(USER)).thenReturn(OverviewResponse.builder()
-                .subjects(List.of(SubjectResponse.builder().id("s1").name("高等数学").build())).build());
         lenient().when(checkinService.getByHabitAndDate(anyString(), any())).thenReturn(null);
     }
 
@@ -406,12 +399,10 @@ class DailyPlanServiceImplTest {
         req.setTitle("晚上复习");
         req.setStartTime("19:30");
         req.setEndTime("20:30");
-        req.setSubjectId("s1");
         PlanBlockResponse resp = service.createBlock(USER, req);
         assertEquals("MANUAL", resp.getSource());
         assertEquals("ADOPTED", resp.getStatus());
         assertEquals(19 * 60 + 30, resp.getSortOrder());
-        assertEquals("高等数学", resp.getSubjectName());
     }
 
     @Test

@@ -6,13 +6,11 @@ import { onMountedOrActivated } from '@vant/use'
 import type { Habit } from '@/types/habit'
 import type { JournalDetail, Reflection } from '@/types/journal'
 import { useHabitStore, useCheckinStore, useUserStore } from '@/stores'
-import { apiTodayJournal, apiReflectionsByJournal, apiStudyOverview, apiPlanToday, apiFocusToday } from '@/api'
-import type { StudyOverview } from '@/types/study'
+import { apiTodayJournal, apiReflectionsByJournal, apiPlanToday, apiFocusToday } from '@/api'
 import type { DailyPlan } from '@/types/plan'
 import type { FocusLog } from '@/types/focus'
 import HabitCard from '@/components/habit/HabitCard.vue'
 import ReflectionEditor from '@/components/record/ReflectionEditor.vue'
-import StudyTaskCard from '@/components/study/StudyTaskCard.vue'
 import PlanCard from '@/components/plan/PlanCard.vue'
 import { greeting, todayStr, weekdayCn } from '@/utils/date'
 import { moodEmoji } from '@/utils/format'
@@ -32,8 +30,6 @@ const showCheckinDialog = ref(false)
 // 今日记录（journal）与今日心得（reflections）
 const todayJournal = ref<JournalDetail | null>(null)
 const reflections = ref<Reflection[]>([])
-// 学习中心汇总（P0 到期卡/错题恒 0）
-const studyOverview = ref<StudyOverview | null>(null)
 // 今日 AI 安排摘要（未生成时 null）
 const plan = ref<DailyPlan | null>(null)
 // 今日注意力状态（P2 手机节制）
@@ -76,7 +72,6 @@ async function load() {
   }
   await habitStore.loadToday()
   await loadJournalAndReflections()
-  await loadStudyOverview()
   await loadPlan()
   await loadFocus()
 }
@@ -92,14 +87,6 @@ async function loadPlan() {
 async function loadFocus() {
   try {
     focus.value = await apiFocusToday()
-  } catch {
-    /* 错误已由拦截器提示 */
-  }
-}
-
-async function loadStudyOverview() {
-  try {
-    studyOverview.value = await apiStudyOverview()
   } catch {
     /* 错误已由拦截器提示 */
   }
@@ -263,9 +250,6 @@ function goCreate() {
       </div>
 
       <div class="col-side">
-        <!-- 学习中心任务卡 -->
-        <StudyTaskCard :overview="studyOverview" @click="router.push('/study')" />
-
         <!-- 注意力管理（P2 手机节制）：今日娱乐时长与忍住率 -->
         <div class="card focus-card is-clickable" @click="router.push('/focus')">
           <div class="flex-between">

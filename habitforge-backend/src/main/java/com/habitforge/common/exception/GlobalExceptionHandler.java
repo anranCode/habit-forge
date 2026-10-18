@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDate;
 import java.util.stream.Collectors;
@@ -65,6 +67,18 @@ public class GlobalExceptionHandler {
             msg = "参数 " + e.getName() + " 格式不正确，须为 yyyy-MM-dd";
         }
         return ResponseEntity.badRequest().body(Result.error(ErrorCode.BAD_REQUEST.getCode(), msg));
+    }
+
+    /**
+     * 路由不存在（如已下线的接口）→ 404。
+     * 不接管的话会落到下面的 Exception 兜底变成 500，并每次都打一整段 ERROR 堆栈 ——
+     * 扫描器/旧前端残留请求会把日志淹没，真正的问题反而看不见。
+     */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<Result<Void>> handleNoRoute(Exception e) {
+        log.debug("路由不存在: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.error(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMessage()));
     }
 
     /** 上传文件超过 spring.servlet.multipart 限制 */

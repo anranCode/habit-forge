@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * 计划时间块（habit/subject/chapter 引用列 FK SET NULL: 源删了不连删块;
+ * 计划时间块（habit 引用列 FK SET NULL: 源删了不连删块;（科目/章节引用已随学习中心移除）
  * 状态机: PROPOSED→adopt→ADOPTED→complete→DONE→reopen→ADOPTED; PROPOSED/ADOPTED→skip→SKIPPED）
  */
 @Data
@@ -24,12 +24,6 @@ public class PlanBlock {
 
     /** 关联习惯（AI 只能从候选清单挑选, 防幻觉白名单校验） */
     private String habitId;
-
-    /** 关联科目 */
-    private String subjectId;
-
-    /** 关联章节 */
-    private String chapterId;
 
     /** HABIT / STUDY / REST / OTHER */
     private String blockType;

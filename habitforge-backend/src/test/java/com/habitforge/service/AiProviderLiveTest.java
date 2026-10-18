@@ -99,8 +99,6 @@ class AiProviderLiveTest {
         PlanAiClient client = new PlanAiClient(provider, connProvider);
 
         String habitId = UUID.randomUUID().toString();
-        String subjectId = UUID.randomUUID().toString();
-        String chapterId = UUID.randomUUID().toString();
 
         PlanPromptTemplate template = new PlanPromptTemplate();
         String userPrompt = """
@@ -115,13 +113,9 @@ class AiProviderLiveTest {
                 - habitId=%s | 晨跑 | 惯常执行时间=07:00 | 分类=健康 | 已连续12天
                 - habitId=%s | 阅读30分钟 | 惯常执行时间=21:30 | 分类=成长
 
-                ## 学习任务（subjectId/chapterId 只能从这里挑选）
-                - subjectId=%s | 高等数学(一) | 距考试23天 | 章节进度 4/12 | 到期闪卡18张
-                    章节 chapterId=%s | 第三章 导数与微分 | 进行中
-
                 ## 近期日记（心情与状态的信号）
                 - 2026-09-12 心情=疲惫：今天上班太累了，晚上只看了半小时书就睡着了。
-                """.formatted(habitId, UUID.randomUUID(), subjectId, chapterId)
+                """.formatted(habitId, UUID.randomUUID())
                 + "\n" + template.formatInstructions();
 
         PlanAiClient.ChatResult result = client.chat(template.systemPrompt(), userPrompt);
@@ -138,12 +132,9 @@ class AiProviderLiveTest {
         // ③ 真实输出必须能走完「结构化转换 + 业务校验」漏斗
         assertFalse(result.content().contains("```"), "返回里不应出现 Markdown 围栏");
         PlanDraft draft = template.convert(result.content());
-        List<PlanBlock> blocks = PlanJsonParser.parse(draft,
-                Set.of(habitId), Set.of(subjectId), Set.of(chapterId), 3, 12);
+        List<PlanBlock> blocks = PlanJsonParser.parse(draft, Set.of(habitId), 3, 12);
         assertTrue(blocks.size() >= 3, "有效块不足 3 个：" + blocks.size());
         assertTrue(blocks.stream().noneMatch(b -> b.getHabitId() != null && !habitId.equals(b.getHabitId())),
                 "出现了白名单外的 habitId（幻觉 ID 未被清空）");
-        assertTrue(blocks.stream().noneMatch(b -> b.getChapterId() != null && !chapterId.equals(b.getChapterId())),
-                "出现了白名单外的 chapterId（幻觉 ID 未被清空）");
     }
 }

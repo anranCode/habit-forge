@@ -246,174 +246,13 @@ CREATE TABLE IF NOT EXISTS habit_reflections (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='习惯心得表';
 
 -- ============================================================
--- 13. 科目表（学习模块: 自考科目; deleted 逻辑删除防误删连带笔记/题目, 沿 habits 先例）
+-- 学习中心相关表已移除（refactor/drop-study）
+--   原 13-20 节: subjects / chapters / flashcards / card_review_logs /
+--                notes / note_images / questions / wrong_questions
+--   原 25 节:    study_sessions
+--   存量库请执行 upgrade_2026-14_drop_study.sql
+--   （其中含 plan_blocks 的 subject_id/chapter_id 外键与列摘除）
 -- ============================================================
-CREATE TABLE IF NOT EXISTS subjects (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户',
-    name            VARCHAR(100)    NOT NULL COMMENT '科目名称',
-    exam_date       DATE            NULL COMMENT '考试日期(倒计时用,NULL=无考期)',
-    exam_session    VARCHAR(50)     NULL COMMENT '考试学期(如: 2026上半年)',
-    description     VARCHAR(500)    NULL COMMENT '科目说明',
-    sort_order      INT             DEFAULT 0 COMMENT '排序(越小越靠前)',
-    is_active       TINYINT(1)      DEFAULT 1 COMMENT '是否进行中',
-    deleted         TINYINT(1)      DEFAULT 0 COMMENT '逻辑删除: 0正常 1已删除',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_user_id (user_id),
-    INDEX idx_sort_order (sort_order)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='科目表';
-
--- ============================================================
--- 14. 章节表（科目下树形章节: parent_id 自引用, 建议≤3层; FK CASCADE 删父即删子树）
--- ============================================================
-CREATE TABLE IF NOT EXISTS chapters (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    subject_id      VARCHAR(36)     NOT NULL COMMENT '所属科目',
-    parent_id       VARCHAR(36)     NULL COMMENT '父章节ID(NULL=顶层)',
-    name            VARCHAR(200)    NOT NULL COMMENT '章节名称',
-    sort_order      INT             DEFAULT 0 COMMENT '排序(越小越靠前)',
-    status          VARCHAR(20)     DEFAULT 'NOT_STARTED' COMMENT '状态: NOT_STARTED未开始/IN_PROGRESS进行中/DONE已完成',
-    done_at         DATETIME        NULL COMMENT '首次完成时间(改回非DONE时置NULL)',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
-    FOREIGN KEY (parent_id) REFERENCES chapters(id) ON DELETE CASCADE,
-    INDEX idx_subject_status (subject_id, status),
-    INDEX idx_parent_id (parent_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='章节表';
-
--- ============================================================
--- 15. 闪卡表（SM-2 间隔重复: subject_id 冗余, 到期队列单表零 join; front/back 可含 Markdown）
--- ============================================================
-CREATE TABLE IF NOT EXISTS flashcards (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户',
-    subject_id      VARCHAR(36)     NOT NULL COMMENT '所属科目(冗余, 到期队列单表零join)',
-    chapter_id      VARCHAR(36)     NULL COMMENT '所属章节(NULL=不挂章节, 删章节置NULL不删卡)',
-    front           TEXT            NOT NULL COMMENT '卡面(可含Markdown)',
-    back            TEXT            NOT NULL COMMENT '卡背(可含Markdown)',
-    ease_factor     DECIMAL(4,2)    DEFAULT 2.50 COMMENT '难度因子EF(SM-2, 下限1.30/上限3.00)',
-    interval_days   INT             DEFAULT 0 COMMENT '当前复习间隔(天)',
-    repetition      INT             DEFAULT 0 COMMENT '连续记得次数(评1忘记归零)',
-    lapses          INT             DEFAULT 0 COMMENT '累计忘记次数',
-    due_date        DATE            NOT NULL COMMENT '到期日(初始=创建日)',
-    last_reviewed_at DATETIME       NULL COMMENT '最近复习时间',
-    status          VARCHAR(20)     DEFAULT 'ACTIVE' COMMENT '状态: ACTIVE有效/SUSPENDED暂停',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
-    FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE SET NULL,
-    INDEX idx_user_due (user_id, due_date),
-    INDEX idx_subject (subject_id),
-    INDEX idx_chapter (chapter_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='闪卡表';
-
--- ============================================================
--- 16. 卡片复习日志表（每次评分一行, 前后快照; 唯一快增长表, 留年度归档运维项）
--- ============================================================
-CREATE TABLE IF NOT EXISTS card_review_logs (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    card_id         VARCHAR(36)     NOT NULL COMMENT '闪卡ID',
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户(冗余, 按人按时间查询)',
-    rating          TINYINT         NOT NULL COMMENT '评分: 1忘记/2模糊/3记得/4轻松',
-    interval_before INT             NOT NULL COMMENT '复习前间隔(天)',
-    interval_after  INT             NOT NULL COMMENT '复习后间隔(天)',
-    ease_before     DECIMAL(4,2)    NOT NULL COMMENT '复习前EF',
-    ease_after      DECIMAL(4,2)    NOT NULL COMMENT '复习后EF',
-    reviewed_at     DATETIME        DEFAULT CURRENT_TIMESTAMP COMMENT '复习时间',
-    FOREIGN KEY (card_id) REFERENCES flashcards(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id)      ON DELETE CASCADE,
-    INDEX idx_card (card_id),
-    INDEX idx_user_time (user_id, reviewed_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='卡片复习日志表';
-
--- ============================================================
--- 17. 笔记表（Markdown 原文入库, 前端渲染, 不落 HTML）
--- ============================================================
-CREATE TABLE IF NOT EXISTS notes (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户',
-    subject_id      VARCHAR(36)     NOT NULL COMMENT '所属科目',
-    chapter_id      VARCHAR(36)     NULL COMMENT '所属章节(NULL=不挂章节)',
-    title           VARCHAR(200)    NOT NULL COMMENT '标题',
-    content         MEDIUMTEXT      NULL COMMENT '正文(Markdown原文)',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
-    FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE SET NULL,
-    INDEX idx_subject (subject_id),
-    INDEX idx_chapter (chapter_id),
-    INDEX idx_user_updated (user_id, updated_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='笔记表';
-
--- ============================================================
--- 18. 笔记图片表（完全镜像 journal_images 约定; objectKey 前缀 habitforge/note/{yyyy}/{MM}/{dd}/{uuid}.{ext}）
--- ============================================================
-CREATE TABLE IF NOT EXISTS note_images (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    note_id         VARCHAR(36)     NOT NULL COMMENT '笔记ID',
-    object_key      VARCHAR(255)    NOT NULL COMMENT 'MinIO对象键: habitforge/note/{yyyy}/{MM}/{dd}/{uuid}.{ext}',
-    original_name   VARCHAR(255)    NULL COMMENT '上传时原始文件名',
-    content_type    VARCHAR(50)     NOT NULL COMMENT 'MIME类型',
-    file_size       INT             DEFAULT 0 COMMENT '字节数',
-    width           INT             NULL COMMENT '图片宽度(读不出为NULL)',
-    height          INT             NULL COMMENT '图片高度(读不出为NULL)',
-    sort_order      INT             DEFAULT 0 COMMENT '排序(越小越靠前)',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
-    INDEX idx_note_id (note_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='笔记图片表';
-
--- ============================================================
--- 19. 题目表（题库: options 存 JSON 数组字符串, 服务层 hutool JSONUtil 校验, 不用 TypeHandler）
--- ============================================================
-CREATE TABLE IF NOT EXISTS questions (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户',
-    subject_id      VARCHAR(36)     NOT NULL COMMENT '所属科目',
-    chapter_id      VARCHAR(36)     NULL COMMENT '所属章节(NULL=不挂章节)',
-    question_type   VARCHAR(20)     DEFAULT 'SINGLE' COMMENT '题型: SINGLE单选/MULTI多选/JUDGE判断/SHORT简答',
-    stem            TEXT            NOT NULL COMMENT '题干(可含Markdown)',
-    options         TEXT            NULL COMMENT '选项JSON数组字符串(简答/判断可空)',
-    answer          VARCHAR(1000)   NOT NULL COMMENT '标准答案',
-    analysis        TEXT            NULL COMMENT '解析',
-    source_type     VARCHAR(20)     DEFAULT 'CUSTOM' COMMENT '来源: PAST_EXAM真题/TEXTBOOK教材/CUSTOM自编/AI生成',
-    source_detail   VARCHAR(100)    NULL COMMENT '来源详情(如: 2025年10月真题)',
-    difficulty      TINYINT         NULL COMMENT '难度1-5',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
-    FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE SET NULL,
-    INDEX idx_subject (subject_id),
-    INDEX idx_chapter (chapter_id),
-    INDEX idx_user (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='题目表';
-
--- ============================================================
--- 20. 错题表（uk 一人一题一行; 摘除只置 mastered=1 不删行）
--- ============================================================
-CREATE TABLE IF NOT EXISTS wrong_questions (
-    id                VARCHAR(36)   PRIMARY KEY DEFAULT (UUID()),
-    user_id           VARCHAR(36)   NOT NULL COMMENT '所属用户',
-    question_id       VARCHAR(36)   NOT NULL COMMENT '题目ID',
-    wrong_count       INT           DEFAULT 1 COMMENT '累计答错次数',
-    correct_streak    INT           DEFAULT 0 COMMENT '连对次数(达 WRONG_MASTER_STREAK 自动摘除)',
-    mastered          TINYINT(1)    DEFAULT 0 COMMENT '是否已摘除/掌握: 0未摘除 1已摘除',
-    last_wrong_at     DATETIME      DEFAULT CURRENT_TIMESTAMP COMMENT '最近答错时间',
-    last_practiced_at DATETIME      NULL COMMENT '最近重练时间',
-    created_at        DATETIME      DEFAULT CURRENT_TIMESTAMP,
-    updated_at        DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id)     REFERENCES users(id)     ON DELETE CASCADE,
-    FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
-    UNIQUE KEY uk_user_question (user_id, question_id),
-    INDEX idx_user_mastered (user_id, mastered)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='错题表';
 
 -- ============================================================
 -- 21. 每日计划表（P2 AI 今日安排: 一天一份 uk_user_date; 懒创建: 首次存时段或生成时建行）
@@ -437,8 +276,6 @@ CREATE TABLE IF NOT EXISTS plan_blocks (
     id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
     plan_id         VARCHAR(36)     NOT NULL COMMENT '所属每日计划',
     habit_id        VARCHAR(36)     NULL COMMENT '关联习惯(AI 只能从候选清单挑选, 防幻觉白名单校验)',
-    subject_id      VARCHAR(36)     NULL COMMENT '关联科目',
-    chapter_id      VARCHAR(36)     NULL COMMENT '关联章节',
     block_type      VARCHAR(20)     NOT NULL COMMENT '类型: HABIT习惯/STUDY学习/REST休息/OTHER其他',
     title           VARCHAR(100)    NOT NULL COMMENT '标题(中文≤30字由 prompt+校验约束)',
     start_time      TIME            NOT NULL COMMENT '开始时间',
@@ -451,8 +288,6 @@ CREATE TABLE IF NOT EXISTS plan_blocks (
     updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (plan_id)    REFERENCES daily_plans(id) ON DELETE CASCADE,
     FOREIGN KEY (habit_id)   REFERENCES habits(id)      ON DELETE SET NULL,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id)    ON DELETE SET NULL,
-    FOREIGN KEY (chapter_id) REFERENCES chapters(id)    ON DELETE SET NULL,
     INDEX idx_plan (plan_id),
     INDEX idx_habit (habit_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='计划块表';
@@ -495,29 +330,6 @@ CREATE TABLE IF NOT EXISTS plan_generations (
     INDEX idx_user_time (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 生成流水表';
 
--- ============================================================
--- 25. 学习计时表（P0 学习时长: 一段专注一行; session_date 冗余便于按日聚合）
---     进行中 = ended_at IS NULL; 同一用户至多一段进行中(服务层保证)
--- ============================================================
-CREATE TABLE IF NOT EXISTS study_sessions (
-    id              VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
-    user_id         VARCHAR(36)     NOT NULL COMMENT '所属用户',
-    subject_id      VARCHAR(36)     NULL COMMENT '关联科目(可选)',
-    chapter_id      VARCHAR(36)     NULL COMMENT '关联章节(可选)',
-    session_date    DATE            NOT NULL COMMENT '归属日期(取 started_at 自然日, 冗余便于聚合)',
-    started_at      DATETIME        NOT NULL COMMENT '开始时间',
-    ended_at        DATETIME        NULL COMMENT '结束时间(NULL=进行中)',
-    minutes         INT             NULL COMMENT '时长(分钟, 结束时服务端计算)',
-    source          VARCHAR(20)     DEFAULT 'TIMER' COMMENT '来源: TIMER计时/MANUAL补录',
-    note            VARCHAR(200)    NULL COMMENT '备注',
-    created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
-    FOREIGN KEY (chapter_id) REFERENCES chapters(id) ON DELETE SET NULL,
-    INDEX idx_user_date (user_id, session_date),
-    INDEX idx_user_open (user_id, ended_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学习计时表';
 
 -- ============================================================
 -- 26. 注意力日志表（P2 手机节制: user × day 一天一行, 与 journals 同构）

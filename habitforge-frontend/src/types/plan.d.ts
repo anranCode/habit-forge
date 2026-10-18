@@ -15,7 +15,7 @@ export interface FreeSlot {
   sortOrder?: number
 }
 
-/** 计划块（habit/科目名为后端富化只读字段; habitCheckedToday 供「完成并打卡」反向标记） */
+/** 计划块（habitName 为后端富化只读字段; habitCheckedToday 供「完成并打卡」反向标记） */
 export interface PlanBlock {
   id: string
   planId: string
@@ -33,9 +33,6 @@ export interface PlanBlock {
   habitName: string | null
   /** 关联习惯今日是否已打卡（反向富化，块状态不自动联动） */
   habitCheckedToday: boolean
-  subjectId: string | null
-  subjectName: string | null
-  chapterId: string | null
   /** ISO 时间，仅 DONE 非空 */
   completedAt: string | null
 }
@@ -85,8 +82,6 @@ export interface BlockCreatePayload {
   /** HH:mm */
   endTime: string
   habitId?: string
-  subjectId?: string
-  chapterId?: string
 }
 
 /** 编辑块（同 BlockCreatePayload 去 date; 不传 = 不改） */
@@ -98,6 +93,4 @@ export interface BlockUpdatePayload {
   /** HH:mm */
   endTime?: string
   habitId?: string
-  subjectId?: string
-  chapterId?: string
 }

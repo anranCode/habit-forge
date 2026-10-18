@@ -69,9 +69,9 @@ class AiScheduleServiceTest {
 
     private static final String VALID_JSON = """
             {"blocks":[
-             {"start":"07:00","end":"08:00","title":"背单词","type":"STUDY","habitId":null,"subjectId":"s1","chapterId":"c1"},
-             {"start":"08:30","end":"09:00","title":"晨跑","type":"HABIT","habitId":"h1","subjectId":null,"chapterId":null},
-             {"start":"09:00","end":"09:10","title":"休息","type":"REST","habitId":null,"subjectId":null,"chapterId":null}]}
+             {"start":"07:00","end":"08:00","title":"背单词","type":"STUDY","habitId":null},
+             {"start":"08:30","end":"09:00","title":"晨跑","type":"HABIT","habitId":"h1"},
+             {"start":"09:00","end":"09:10","title":"休息","type":"REST","habitId":null}]}
             """;
 
     private AiProperties props;
@@ -129,7 +129,7 @@ class AiScheduleServiceTest {
     }
 
     private PlanContextAssembler.Context context() {
-        return new PlanContextAssembler.Context("## 今天", Set.of("h1"), Set.of("s1"), Set.of("c1"));
+        return new PlanContextAssembler.Context("## 今天", Set.of("h1"));
     }
 
     private void stubUntilBeforeLlm(DailyPlan plan) {
@@ -279,7 +279,7 @@ class AiScheduleServiceTest {
         DailyPlan plan = plan();
         stubUntilBeforeLlm(plan);
         when(contextAssembler.assemble(eq(USER), eq(TODAY), anyList())).thenReturn(context());
-        stubLlmResponse("{\"blocks\":[{\"start\":\"07:00\",\"end\":\"08:00\",\"title\":\"块\",\"type\":\"OTHER\",\"habitId\":null,\"subjectId\":null,\"chapterId\":null}]}");
+        stubLlmResponse("{\"blocks\":[{\"start\":\"07:00\",\"end\":\"08:00\",\"title\":\"块\",\"type\":\"OTHER\",\"habitId\":null}]}");
 
         assertEquals(6005, codeOf(() -> service.generate(USER, TODAY))); // minBlocks=3
         verify(redisUtil, never()).release(anyString());

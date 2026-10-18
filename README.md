@@ -16,13 +16,8 @@
 | 习惯追踪（第四定律） | 日历热力图、连续链 🔥、积分与等级 |
 | 绝不错过两次（第四定律） | 昨日漏卡的习惯在首页标红提醒 |
 | 里程碑奖励 | 连续 7/30/100 天自动解锁成就 + 额外积分 |
-| 学习中心（自考） | 科目-章节树进度 + 考试倒计时，章节完成 +20 积分 |
-| 间隔重复 | 闪卡 SM-2 四档评分复习队列，每日复习满 5 张 +10 积分 |
-| 学习笔记 | Markdown 笔记 + 图片上传（MinIO），前端 marked+DOMPurify 渲染 |
-| 错题本 | 题库录入 + 错题重练，连对 2 次自动摘除 |
 | AI 今日安排 | 空闲时段录入 → AI 生成结构化时间块 → 一键采纳 → 完成并联动打卡 |
-| 学习时长记录 | 学习中心「开始/结束」计时 + 手动补录，按日/按科目汇总（学习维度 30 分钟达标线） |
-| 每周 AI 复盘 | 客观数据快照（学习时长/打卡/复习/日记/手机节制）→ AI 输出评分 + 客观评价 + 可执行建议，可编辑 |
+| 每周 AI 复盘 | 客观数据快照（习惯打卡/连续链/日记心情/手机节制）→ AI 输出评分 + 客观评价 + 可执行建议，可编辑 |
 | 手机节制（注意力） | 每日娱乐时长 vs 上限达标（差量 ±10 积分）、「想刷但忍住了」冲动记录与忍住率、近 14 天趋势 |
 | 环境设计清单 | 启用 `environment_settings`：手机放远/卸载 App/灰度模式等可勾选清单，手机节制预设一键导入（幂等） |
 | 坏习惯戒断打卡 | `habit_type=BAD` 打通：打卡语义为「今天忍住了」，链按连续天数计 |
@@ -44,7 +39,7 @@ habit-forge/
 │   └── src/main/
 │       ├── java/com/habitforge/
 │       │   ├── common/         # Result/异常/Jwt/Redis/频率工具/配置
-│       │   └── modules/        # auth/user/habit/checkin/streak/achievement/journal/reflection/study/ai
+│       │   └── modules/        # auth/user/habit/checkin/streak/achievement/journal/reflection/focus/environment/contract/review/ai
 │       └── resources/
 │           ├── application*.yml
 │           └── db/
@@ -53,8 +48,8 @@ habit-forge/
 ├── habitforge-frontend/    # Vue 3 前端
 │   └── src/
 │       ├── api/            # axios 封装 + 各模块接口
-│       ├── components/     # HabitCard/HabitForm/CalendarHeatmap/study/plan/...
-│       ├── views/          # auth/home/habits/track/profile/journal/study/plan
+│       ├── components/     # HabitCard/HabitForm/CalendarHeatmap/plan/record/...
+│       ├── views/          # auth/home/habits/track/profile/record/plan/focus/report
 │       ├── stores/         # Pinia（持久化登录态）
 │       └── router/         # 路由 + 守卫
 ├── deploy/                 # 生产部署包（预构建产物 + 部署专用 compose + 部署说明）
@@ -115,22 +110,11 @@ npm run dev
 | GET | `/streaks/top` | 习惯链排行 |
 | GET/POST | `/journals` · `/journals/{id}` | 日记 CRUD（含图片上传） |
 | GET/POST | `/reflections` · `/reflections/{id}` | 心得 CRUD（`GET /journal/{id}`、`/habit/{id}` 按来源查） |
-| GET/POST | `/subjects` · `/subjects/{id}` | 科目 CRUD（含章节树、考试倒计时） |
-| POST | `/chapters` · `/chapters/{id}` | 章节 CRUD（`GET /subject/{id}` 取树，`PATCH /{id}/status` 置进度） |
-| GET | `/study/overview` | 学习总览（进度/到期卡/错题数，Home 卡片与 AI 上下文共用） |
-| GET/POST | `/flashcards` · `/flashcards/{id}` | 闪卡 CRUD；`GET /queue` 到期队列，`POST /{id}/review` 四档评分 |
-| GET/POST | `/notes` · `/notes/{id}` | Markdown 笔记 CRUD（`POST /{id}/images` 传图） |
-| GET/POST | `/questions` | 题库 CRUD |
-| GET/POST | `/wrong-questions` | 错题本（`POST /{questionId}/practice` 记对错，`PATCH /{questionId}/mastered` 摘除） |
 | POST | `/plans/generate` | AI 生成今日安排（同步阻塞，可能数十秒） |
 | GET | `/plans/today` · `/plans/{date}` | 今日/指定日安排（未生成时 `data=null`） |
 | PUT | `/plans/free-slots` | 覆盖式保存当日空闲时段 |
 | POST | `/plans/adopt` · `/plans/blocks/{id}/complete` | 一键采纳 / 完成（可联动打卡） |
 | GET | `/plans/usage` | 今日 AI 生成额度用量 |
-| POST | `/study/sessions/start` · `/{id}/end` | 开始/结束学习计时（已有进行中返 7010，超 12 小时返 7012） |
-| POST | `/study/sessions` | 手动补录时长（不允许未来日期） |
-| GET | `/study/sessions` · `/sessions/active` | 某日记录 / 进行中的计时（刷新后恢复计时） |
-| GET | `/study/time/summary` · `/time/daily` | 某日汇总 / 区间每日分钟（无记录的日子补 0） |
 | POST | `/reviews/weekly/generate` | AI 生成/重新生成某周复盘（同步阻塞，可能数十秒） |
 | GET | `/reviews/weekly` · `/weekly/usage` | 某周报告（未生成 data=null） / 本周生成额度 |
 | PUT | `/reviews/weekly/{id}` | 编辑周报（AI 只出初稿，终稿归用户） |
@@ -149,10 +133,9 @@ npm run dev
 3. **打卡事务**：写 checkins、重算 streaks、发积分在同一 `@Transactional`。
 4. **频率模型**：DAILY / WEEKLY_DAYS（如周一三五）/ WEEKLY_COUNT（每周 N 次，链按"周"计）。
 5. **积分体系**：打卡 +10，里程碑 7/30/100 天分别 +50/+200/+500（写入 achievements），每 100 分升 1 级。
-6. **学习时长只认已结束的记录**：进行中的计时不计入统计，避免时长随秒数跳动；单段上限 12 小时（防挂机），超过则要求删除后手动补录。
-7. **周报的客观数据与 AI 输入同源**：`WeeklyReportContextAssembler` 生成一份快照，既拼进 prompt，也原样存进 `reviews.stats_snapshot`——报告可复现、可审计；prompt 超预算时按「日记正文 → 心得」降档，**数字骨架永不裁**，因为那是 AI 下结论的唯一依据。
-8. **节制达标按差量结算**：娱乐时长「不达标→达标」+10、「达标→不达标」−10（沿打卡撤销范式）；`entertainment_minutes` 允许为 NULL 表示"当日尚未录入"，**点了冲动按钮不会白拿达标分**；改每日上限不追溯调整已结算积分。
-9. **周报统计区间止于今天**：本周未过完时 periodEnd 取当天而非周日，否则未来的空白日会把"日均"摊薄，AI 会据此得出"你本周只学了 3 天"的错误结论。
+6. **周报的客观数据与 AI 输入同源**：`WeeklyReportContextAssembler` 生成一份快照，既拼进 prompt，也原样存进 `reviews.stats_snapshot`——报告可复现、可审计；prompt 超预算时按「日记正文 → 心得」降档，**数字骨架永不裁**，因为那是 AI 下结论的唯一依据。
+7. **节制达标按差量结算**：娱乐时长「不达标→达标」+10、「达标→不达标」−10（沿打卡撤销范式）；`entertainment_minutes` 允许为 NULL 表示"当日尚未录入"，**点了冲动按钮不会白拿达标分**；改每日上限不追溯调整已结算积分。
+8. **周报统计区间止于今天**：本周未过完时 periodEnd 取当天而非周日，否则未来的空白日会把"日均"摊薄，AI 会据此得出"你本周只打卡了 3 天"的错误结论。
 
 ## 环境变量
 
@@ -164,7 +147,7 @@ npm run dev
 | `MYSQL_ROOT_PASSWORD` | 根 compose：自带 MySQL 容器的 root 密码（必填） |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | deploy compose：宿主机 MySQL 账号（`MYSQL_USER` 默认 root）/ 密码（必填） |
 | `JWT_SECRET` | JWT 签名密钥（务必使用强随机值，如 `openssl rand -hex 32`） |
-| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 对象存储（日记/笔记图片）。⚠️ 改 `MINIO_ENDPOINT` 会同时影响后端上传与前端展示：展示路径由 nginx 的 `location /images/` 反代，**不读这个变量**，两边不一致就是「上传成功、图片裂图」 |
+| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 对象存储（日记图片）。⚠️ 改 `MINIO_ENDPOINT` 会同时影响后端上传与前端展示：展示路径由 nginx 的 `location /images/` 反代，**不读这个变量**，两边不一致就是「上传成功、图片裂图」 |
 | `SPRING_DATA_REDIS_PASSWORD` | 仅当 Redis 设了 `requirepass` 时填（默认空=不鉴权）。必须写进 compose 的 `environment` 才进得了容器，写在 `.env` 却不转发会静默无效 |
 | `APP_CORS_ALLOWED_ORIGIN_PATTERNS` | CORS 允许来源（deploy compose 必填） |
 | `AI_API_KEY` | AI 服务密钥（DeepSeek）。只经环境变量注入，**绝不写入代码/配置/提交**。留空 = 生成接口恒返 6001，**不会**影响其它功能也不会报启动错 |

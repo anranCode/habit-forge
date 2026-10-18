@@ -28,8 +28,6 @@ import com.habitforge.modules.checkin.dto.CheckinRequest;
 import com.habitforge.modules.checkin.service.CheckinService;
 import com.habitforge.modules.habit.dto.HabitResponseDTO;
 import com.habitforge.modules.habit.service.HabitService;
-import com.habitforge.modules.study.dto.OverviewResponse;
-import com.habitforge.modules.study.service.StudyOverviewService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -68,7 +66,6 @@ public class DailyPlanServiceImpl implements DailyPlanService {
     private final PlanGenerationMapper generationMapper;
     private final HabitService habitService;
     private final CheckinService checkinService;
-    private final StudyOverviewService studyOverviewService;
     private final AiProperties aiProperties;
     private final RedisUtil redisUtil;
     private final PlatformTransactionManager transactionManager;
@@ -199,8 +196,6 @@ public class DailyPlanServiceImpl implements DailyPlanService {
         block.setStatus(STATUS_ADOPTED); // MANUAL 块创建即已采纳
         block.setSource("MANUAL");
         block.setHabitId(blankToNull(request.getHabitId()));
-        block.setSubjectId(blankToNull(request.getSubjectId()));
-        block.setChapterId(blankToNull(request.getChapterId()));
         blockMapper.insert(block);
         return toResponse(userId, block);
     }
@@ -229,12 +224,6 @@ public class DailyPlanServiceImpl implements DailyPlanService {
         }
         if (request.getHabitId() != null) {
             block.setHabitId(blankToNull(request.getHabitId()));
-        }
-        if (request.getSubjectId() != null) {
-            block.setSubjectId(blankToNull(request.getSubjectId()));
-        }
-        if (request.getChapterId() != null) {
-            block.setChapterId(blankToNull(request.getChapterId()));
         }
         block.setSortOrder(block.getStartTime().toSecondOfDay() / 60);
         blockMapper.updateById(block);
@@ -414,9 +403,8 @@ public class DailyPlanServiceImpl implements DailyPlanService {
                 .orderByAsc(PlanFreeSlot::getSortOrder)
                 .orderByAsc(PlanFreeSlot::getStartTime));
         Map<String, String> habitNames = habitNameMap(userId);
-        Map<String, String> subjectNames = subjectNameMap(userId);
         List<PlanBlockResponse> blockResponses = blocks.stream()
-                .map(b -> toResponse(b, plan.getPlanDate(), habitNames, subjectNames))
+                .map(b -> toResponse(b, plan.getPlanDate(), habitNames))
                 .toList();
         return PlanResponse.baseFrom(plan)
                 .blocks(blockResponses)
@@ -428,17 +416,16 @@ public class DailyPlanServiceImpl implements DailyPlanService {
     private PlanBlockResponse toResponse(String userId, PlanBlock block) {
         DailyPlan plan = planMapper.selectById(block.getPlanId());
         return toResponse(block, plan == null ? LocalDate.now() : plan.getPlanDate(),
-                habitNameMap(userId), subjectNameMap(userId));
+                habitNameMap(userId));
     }
 
-    /** 富化：habitName/subjectName 批量查; habitCheckedToday 反向标记（getByHabitAndDate） */
+    /** 富化：habitName 批量查; habitCheckedToday 反向标记（getByHabitAndDate） */
     private PlanBlockResponse toResponse(PlanBlock block, LocalDate planDate,
-                                         Map<String, String> habitNames, Map<String, String> subjectNames) {
+                                         Map<String, String> habitNames) {
         boolean checkedToday = block.getHabitId() != null
                 && checkinService.getByHabitAndDate(block.getHabitId(), planDate) != null;
         return PlanBlockResponse.baseFrom(block)
                 .habitName(block.getHabitId() == null ? null : habitNames.get(block.getHabitId()))
-                .subjectName(block.getSubjectId() == null ? null : subjectNames.get(block.getSubjectId()))
                 .habitCheckedToday(checkedToday)
                 .build();
     }
@@ -447,16 +434,6 @@ public class DailyPlanServiceImpl implements DailyPlanService {
         return habitService.listMine(userId, false).stream()
                 .filter(h -> h.getId() != null && h.getName() != null)
                 .collect(Collectors.toMap(HabitResponseDTO::getId, HabitResponseDTO::getName, (a, b) -> a));
-    }
-
-    private Map<String, String> subjectNameMap(String userId) {
-        OverviewResponse overview = studyOverviewService.overview(userId);
-        if (overview == null || overview.getSubjects() == null) {
-            return Map.of();
-        }
-        return overview.getSubjects().stream()
-                .filter(s -> s.getId() != null && s.getName() != null)
-                .collect(Collectors.toMap(s -> s.getId(), s -> s.getName(), (a, b) -> a));
     }
 
     private static LocalTime parseTime(String text) {

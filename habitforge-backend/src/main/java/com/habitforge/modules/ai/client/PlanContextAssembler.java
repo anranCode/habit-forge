@@ -4,17 +4,14 @@ import com.habitforge.common.constant.AppConstant;
 import com.habitforge.modules.ai.config.AiProperties;
 import com.habitforge.modules.ai.dto.PlanFreeSlotResponse;
 import com.habitforge.modules.ai.entity.PlanFreeSlot;
+import com.habitforge.modules.focus.dto.FocusLogResponse;
+import com.habitforge.modules.focus.service.FocusService;
 import com.habitforge.modules.habit.dto.HabitResponseDTO;
 import com.habitforge.modules.habit.service.HabitService;
 import com.habitforge.modules.journal.entity.Journal;
 import com.habitforge.modules.journal.service.JournalService;
 import com.habitforge.modules.reflection.dto.ReflectionResponse;
 import com.habitforge.modules.reflection.service.ReflectionService;
-import com.habitforge.modules.study.dto.ChapterResponse;
-import com.habitforge.modules.study.dto.OverviewResponse;
-import com.habitforge.modules.study.dto.SubjectResponse;
-import com.habitforge.modules.study.service.ChapterService;
-import com.habitforge.modules.study.service.StudyOverviewService;
 import com.habitforge.modules.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +28,10 @@ import java.util.stream.Collectors;
 
 /**
  * user prompt 分节拼装（无数据的节整节省略; 总长超预算时日记节按 N→N-1→…→1 天降档）
- * 候选 ID 集合 = 写进清单的 habit/subject/chapter，供 PlanJsonParser 防幻觉白名单
+ *
+ * <p>学习中心已移除: 原「学习任务」一节（科目/章节/到期卡）整节删除,
+ * 候选 ID 白名单也只剩 habitId —— 计划块不再挂科目/章节。
+ * 手机节制数据补充进来, 让排程能反映"今天已经刷过头了"这种状态。
  */
 @Slf4j
 @Component
@@ -41,35 +41,32 @@ public class PlanContextAssembler {
     private final AiProperties aiProperties;
     private final UserService userService;
     private final HabitService habitService;
-    private final StudyOverviewService studyOverviewService;
-    private final ChapterService chapterService;
     private final JournalService journalService;
     private final ReflectionService reflectionService;
+    private final FocusService focusService;
 
-    /** 拼装结果：user prompt 正文 + 三类候选 ID（白名单） */
-    public record Context(String userPrompt, Set<String> habitIds, Set<String> subjectIds, Set<String> chapterIds) {
+    /** 拼装结果：user prompt 正文 + 候选 habitId（供 PlanJsonParser 防幻觉白名单） */
+    public record Context(String userPrompt, Set<String> habitIds) {
     }
 
     public Context assemble(String userId, LocalDate date, List<PlanFreeSlot> slots) {
         Set<String> habitIds = new LinkedHashSet<>();
-        Set<String> subjectIds = new LinkedHashSet<>();
-        Set<String> chapterIds = new LinkedHashSet<>();
 
         String header = buildHeader(userId, date, slots);
         String habits = buildHabits(userId, habitIds);
-        String study = buildStudy(userId, subjectIds, chapterIds);
+        String focus = buildFocus(userId);
         String reflections = buildReflections(userId);
 
         // 日记是唯一可降档的节: 从配置天数逐降到 1, 仍超预算则接受最后(最小)版本
         String journals = "";
         for (int days = aiProperties.getJournalDays(); days >= 1; days--) {
             journals = buildJournals(userId, days);
-            String prompt = join(header, habits, study, journals, reflections);
+            String prompt = join(header, habits, focus, journals, reflections);
             if (prompt.length() <= AppConstant.AI_CONTEXT_CHAR_BUDGET) {
-                return new Context(prompt, habitIds, subjectIds, chapterIds);
+                return new Context(prompt, habitIds);
             }
         }
-        return new Context(join(header, habits, study, journals, reflections), habitIds, subjectIds, chapterIds);
+        return new Context(join(header, habits, focus, journals, reflections), habitIds);
     }
 
     // ================= 各节拼装 =================
@@ -121,38 +118,30 @@ public class PlanContextAssembler {
         return sb.toString();
     }
 
-    /** StudyOverviewService 总览 + 每科目未完成章节清单（chapterId 白名单来源） */
-    private String buildStudy(String userId, Set<String> subjectIds, Set<String> chapterIds) {
-        OverviewResponse overview = studyOverviewService.overview(userId);
-        if (overview == null || overview.getSubjects() == null || overview.getSubjects().isEmpty()) {
+    /** 手机节制：娱乐时长已超标时提示排程避开"低质地放松"，改排需要专注的块 */
+    private String buildFocus(String userId) {
+        FocusLogResponse today;
+        try {
+            today = focusService.today(userId);
+        } catch (Exception e) {
+            log.debug("读取今日注意力数据失败, 跳过该节: {}", e.getMessage());
             return "";
         }
-        StringBuilder sb = new StringBuilder("\n## 学习任务（subjectId/chapterId 只能从这里挑选）\n");
-        for (SubjectResponse s : overview.getSubjects()) {
-            subjectIds.add(s.getId());
-            sb.append("- subjectId=").append(s.getId()).append(" | ").append(s.getName());
-            if (s.getDaysLeft() != null) {
-                sb.append(" | 距考试").append(s.getDaysLeft()).append("天");
-            }
-            if (s.getChapterTotal() != null && s.getChapterTotal() > 0) {
-                sb.append(" | 章节进度 ").append(s.getChapterDone()).append("/").append(s.getChapterTotal());
-            }
-            if (s.getDueCards() != null && s.getDueCards() > 0) {
-                sb.append(" | 到期闪卡").append(s.getDueCards()).append("张");
-            }
-            if (s.getWrongCount() != null && s.getWrongCount() > 0) {
-                sb.append(" | 待复习错题").append(s.getWrongCount()).append("道");
-            }
-            sb.append("\n");
-            List<ChapterResponse> chapters = chapterService.listBySubject(userId, s.getId());
-            chapters.stream()
-                    .filter(c -> !"DONE".equals(c.getStatus()))
-                    .limit(MAX_CHAPTERS_PER_SUBJECT)
-                    .forEach(c -> {
-                        chapterIds.add(c.getId());
-                        sb.append("    章节 chapterId=").append(c.getId()).append(" | ").append(c.getName())
-                                .append(" | ").append(statusText(c.getStatus())).append("\n");
-                    });
+        if (today == null || today.getEntertainmentMinutes() == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder("\n## 今日手机节制\n");
+        sb.append("- 娱乐/短视频已用 ").append(today.getEntertainmentMinutes())
+                .append(" 分钟（每日上限 ").append(today.getLimitMinutes()).append(" 分钟）");
+        if (Boolean.TRUE.equals(today.getCompliant())) {
+            sb.append("，目前在限度内");
+        } else {
+            sb.append("，已超标");
+        }
+        sb.append("\n");
+        if (today.getUrgeTotal() != null && today.getUrgeTotal() > 0) {
+            sb.append("- 今日想刷手机 ").append(today.getUrgeTotal()).append(" 次，忍住 ")
+                    .append(today.getUrgeResisted()).append(" 次\n");
         }
         return sb.toString();
     }
@@ -200,8 +189,6 @@ public class PlanContextAssembler {
 
     // ================= 小工具 =================
 
-    private static final int MAX_CHAPTERS_PER_SUBJECT = 20;
-
     private String join(String... sections) {
         return java.util.Arrays.stream(sections)
                 .filter(s -> s != null && !s.isBlank())
@@ -229,12 +216,4 @@ public class PlanContextAssembler {
         }
         return Map.of(1, "好", 2, "一般", 3, "疲惫").getOrDefault(mood, "");
     }
-
-    private String statusText(String status) {
-        if (status == null) {
-            return "";
-        }
-        return Map.of("NOT_STARTED", "未开始", "IN_PROGRESS", "进行中").getOrDefault(status, status);
-    }
-
 }

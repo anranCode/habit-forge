@@ -24,8 +24,4 @@ public class BlockUpdateRequest {
     private String endTime;
 
     private String habitId;
-
-    private String subjectId;
-
-    private String chapterId;
 }

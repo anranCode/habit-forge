@@ -7,7 +7,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 计划块响应（habitName/subjectName/habitCheckedToday 为服务层富化只读字段）
+ * 计划块响应（habitName/habitCheckedToday 为服务层富化只读字段）
  */
 @Data
 @Builder
@@ -31,9 +31,6 @@ public class PlanBlockResponse {
     private String habitName;
     /** 关联习惯当日是否已打卡（反向富化, 块状态不自动联动） */
     private Boolean habitCheckedToday;
-    private String subjectId;
-    private String subjectName;
-    private String chapterId;
     /** 仅 DONE 非空 */
     private LocalDateTime completedAt;
 
@@ -50,8 +47,6 @@ public class PlanBlockResponse {
                 .status(block.getStatus())
                 .source(block.getSource())
                 .habitId(block.getHabitId())
-                .subjectId(block.getSubjectId())
-                .chapterId(block.getChapterId())
                 .completedAt(block.getCompletedAt());
     }
 
@@ -59,7 +54,6 @@ public class PlanBlockResponse {
         return baseFrom(block)
                 .habitName(null)
                 .habitCheckedToday(false)
-                .subjectName(null)
                 .build();
     }
 }

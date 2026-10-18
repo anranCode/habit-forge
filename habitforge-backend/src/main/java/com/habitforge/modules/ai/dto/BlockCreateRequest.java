@@ -36,8 +36,4 @@ public class BlockCreateRequest {
     private String endTime;
 
     private String habitId;
-
-    private String subjectId;
-
-    private String chapterId;
 }

@@ -6,27 +6,15 @@ import com.habitforge.common.constant.AppConstant;
 import com.habitforge.modules.ai.config.AiProperties;
 import com.habitforge.modules.ai.dto.WeeklyStatsSnapshot;
 import com.habitforge.modules.checkin.entity.Checkin;
+import com.habitforge.modules.checkin.mapper.CheckinMapper;
 import com.habitforge.modules.focus.dto.FocusDayPoint;
 import com.habitforge.modules.focus.service.FocusService;
-import com.habitforge.modules.checkin.mapper.CheckinMapper;
 import com.habitforge.modules.habit.dto.HabitResponseDTO;
 import com.habitforge.modules.habit.service.HabitService;
 import com.habitforge.modules.journal.entity.Journal;
 import com.habitforge.modules.journal.service.JournalService;
 import com.habitforge.modules.reflection.dto.ReflectionResponse;
 import com.habitforge.modules.reflection.service.ReflectionService;
-import com.habitforge.modules.study.dto.DailyStudyTimeResponse;
-import com.habitforge.modules.study.dto.OverviewResponse;
-import com.habitforge.modules.study.dto.StudySessionResponse;
-import com.habitforge.modules.study.dto.SubjectResponse;
-import com.habitforge.modules.study.entity.CardReviewLog;
-import com.habitforge.modules.study.entity.Flashcard;
-import com.habitforge.modules.study.entity.WrongQuestion;
-import com.habitforge.modules.study.mapper.CardReviewLogMapper;
-import com.habitforge.modules.study.mapper.FlashcardMapper;
-import com.habitforge.modules.study.mapper.WrongQuestionMapper;
-import com.habitforge.modules.study.service.StudyOverviewService;
-import com.habitforge.modules.study.service.StudySessionService;
 import com.habitforge.modules.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +23,6 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,8 +32,10 @@ import java.util.stream.Collectors;
 /**
  * 周报客观数据组装：一份快照, 两处使用（拼 prompt + 存 reviews.stats_snapshot）
  *
+ * <p>学习中心已移除: 快照里不再有学习时长/闪卡/错题/科目进度,
+ * AI 只能基于习惯打卡、日记心情、习惯心得与手机节制下结论。
  * <p>原则：AI 只能看到这里给出的数字, 因此快照必须自洽、可复现；
- * prompt 超预算时按「日记正文 → 心得」顺序降档（数字部分永不裁, 它是评价的依据）。
+ * prompt 超预算时按「日记正文 → 心得」顺序降档（数字骨架永不裁, 它是评价的依据）。
  */
 @Slf4j
 @Component
@@ -60,11 +49,6 @@ public class WeeklyReportContextAssembler {
     private final UserService userService;
     private final HabitService habitService;
     private final CheckinMapper checkinMapper;
-    private final StudySessionService studySessionService;
-    private final StudyOverviewService studyOverviewService;
-    private final CardReviewLogMapper cardReviewLogMapper;
-    private final FlashcardMapper flashcardMapper;
-    private final WrongQuestionMapper wrongQuestionMapper;
     private final JournalService journalService;
     private final ReflectionService reflectionService;
     private final FocusService focusService;
@@ -86,44 +70,10 @@ public class WeeklyReportContextAssembler {
         return WeeklyStatsSnapshot.builder()
                 .periodStart(from.toString())
                 .periodEnd(to.toString())
-                .study(buildStudy(userId, from, to))
                 .habits(buildHabits(userId, from, to))
-                .cards(buildCards(userId, from, to))
-                .wrongs(buildWrongs(userId, from, to))
-                .subjects(buildSubjects(userId, from, to))
                 .journals(buildJournals(userId, from, to))
                 .reflections(buildReflections(userId, from, to))
                 .focus(buildFocus(userId, from, to))
-                .build();
-    }
-
-    private WeeklyStatsSnapshot.StudyStats buildStudy(String userId, LocalDate from, LocalDate to) {
-        List<DailyStudyTimeResponse> daily = studySessionService.dailyForReport(userId, from, to);
-        int total = daily.stream().mapToInt(d -> d.getMinutes() == null ? 0 : d.getMinutes()).sum();
-        int days = (int) (to.toEpochDay() - from.toEpochDay() + 1);
-        int activeDays = (int) daily.stream().filter(d -> d.getMinutes() != null && d.getMinutes() > 0).count();
-        int sessionCount = daily.stream().mapToInt(d -> d.getSessionCount() == null ? 0 : d.getSessionCount()).sum();
-
-        Map<String, Integer> bySubject = new LinkedHashMap<>();
-        for (StudySessionResponse s : studySessionService.listByRange(userId, from, to)) {
-            String name = s.getSubjectName() == null || s.getSubjectName().isBlank() ? "未归类" : s.getSubjectName();
-            bySubject.merge(name, s.getMinutes() == null ? 0 : s.getMinutes(), Integer::sum);
-        }
-
-        return WeeklyStatsSnapshot.StudyStats.builder()
-                .totalMinutes(total)
-                .avgMinutesPerDay(days == 0 ? 0 : total / days)
-                .activeDays(activeDays)
-                .sessionCount(sessionCount)
-                .daily(daily.stream()
-                        .map(d -> WeeklyStatsSnapshot.DailyPoint.builder()
-                                .date(d.getDate().toString())
-                                .minutes(d.getMinutes())
-                                .build())
-                        .toList())
-                .bySubject(bySubject.entrySet().stream()
-                        .map(e -> WeeklyStatsSnapshot.NameMinutes.builder().name(e.getKey()).minutes(e.getValue()).build())
-                        .toList())
                 .build();
     }
 
@@ -168,97 +118,6 @@ public class WeeklyReportContextAssembler {
                 .build();
     }
 
-    private WeeklyStatsSnapshot.CardStats buildCards(String userId, LocalDate from, LocalDate to) {
-        List<CardReviewLog> logs = cardReviewLogMapper.selectList(new LambdaQueryWrapper<CardReviewLog>()
-                .eq(CardReviewLog::getUserId, userId)
-                .ge(CardReviewLog::getReviewedAt, from.atStartOfDay())
-                .lt(CardReviewLog::getReviewedAt, to.plusDays(1).atStartOfDay()));
-        long remembered = logs.stream().filter(l -> l.getRating() != null && l.getRating() >= 3).count();
-        long reviewedDays = logs.stream()
-                .filter(l -> l.getReviewedAt() != null)
-                .map(l -> l.getReviewedAt().toLocalDate())
-                .distinct()
-                .count();
-        Long dueNow = flashcardMapper.selectCount(new LambdaQueryWrapper<Flashcard>()
-                .eq(Flashcard::getUserId, userId)
-                .eq(Flashcard::getStatus, Flashcard.STATUS_ACTIVE)
-                .le(Flashcard::getDueDate, LocalDate.now()));
-        return WeeklyStatsSnapshot.CardStats.builder()
-                .reviewedTotal(logs.size())
-                .reviewedDays((int) reviewedDays)
-                .rememberRatePercent(logs.isEmpty() ? 0 : (int) (remembered * 100 / logs.size()))
-                .dueNow(dueNow == null ? 0 : dueNow.intValue())
-                .build();
-    }
-
-    private WeeklyStatsSnapshot.WrongStats buildWrongs(String userId, LocalDate from, LocalDate to) {
-        Long pending = wrongQuestionMapper.selectCount(new LambdaQueryWrapper<WrongQuestion>()
-                .eq(WrongQuestion::getUserId, userId)
-                .eq(WrongQuestion::getMastered, 0));
-        Long mastered = wrongQuestionMapper.selectCount(new LambdaQueryWrapper<WrongQuestion>()
-                .eq(WrongQuestion::getUserId, userId)
-                .eq(WrongQuestion::getMastered, 1)
-                .ge(WrongQuestion::getUpdatedAt, from.atStartOfDay())
-                .lt(WrongQuestion::getUpdatedAt, to.plusDays(1).atStartOfDay()));
-        return WeeklyStatsSnapshot.WrongStats.builder()
-                .pendingNow(pending == null ? 0 : pending.intValue())
-                .masteredThisWeek(mastered == null ? 0 : mastered.intValue())
-                .build();
-    }
-
-    private List<WeeklyStatsSnapshot.SubjectProgress> buildSubjects(String userId, LocalDate from, LocalDate to) {
-        OverviewResponse overview = studyOverviewService.overview(userId);
-        if (overview == null || overview.getSubjects() == null) {
-            return List.of();
-        }
-        Map<String, Integer> weekBySubject = studySessionService.listByRange(userId, from, to).stream()
-                .filter(s -> s.getSubjectName() != null)
-                .collect(Collectors.groupingBy(StudySessionResponse::getSubjectName,
-                        Collectors.summingInt(s -> s.getMinutes() == null ? 0 : s.getMinutes())));
-        List<WeeklyStatsSnapshot.SubjectProgress> result = new ArrayList<>();
-        for (SubjectResponse s : overview.getSubjects()) {
-            result.add(WeeklyStatsSnapshot.SubjectProgress.builder()
-                    .name(s.getName())
-                    .chapterDone(s.getChapterDone())
-                    .chapterTotal(s.getChapterTotal())
-                    .daysLeft(s.getDaysLeft())
-                    .weekMinutes(weekBySubject.getOrDefault(s.getName(), 0))
-                    .build());
-        }
-        return result;
-    }
-
-    private WeeklyStatsSnapshot.JournalStats buildJournals(String userId, LocalDate from, LocalDate to) {
-        List<Journal> journals = journalService.listByRangeWithContent(userId, from, to);
-        int good = 0;
-        int normal = 0;
-        int tired = 0;
-        for (Journal j : journals) {
-            if (j.getMood() == null) {
-                continue;
-            }
-            switch (j.getMood()) {
-                case 1 -> good++;
-                case 2 -> normal++;
-                case 3 -> tired++;
-                default -> { }
-            }
-        }
-        return WeeklyStatsSnapshot.JournalStats.builder()
-                .count(journals.size()).moodGood(good).moodNormal(normal).moodTired(tired)
-                .build();
-    }
-
-    private WeeklyStatsSnapshot.ReflectionStats buildReflections(String userId, LocalDate from, LocalDate to) {
-        List<ReflectionResponse> reflections = recentReflections(userId, from, to);
-        int done = (int) reflections.stream().filter(r -> r.getResult() != null && r.getResult() == 1).count();
-        return WeeklyStatsSnapshot.ReflectionStats.builder()
-                .count(reflections.size())
-                .doneCount(done)
-                .undoneCount(reflections.size() - done)
-                .build();
-    }
-
     /** 手机节制: 整周既没录时长也没点过冲动时返回 null（该节整体省略） */
     private WeeklyStatsSnapshot.FocusStats buildFocus(String userId, LocalDate from, LocalDate to) {
         List<FocusDayPoint> days = focusService.rangeForReport(userId, from, to);
@@ -293,6 +152,37 @@ public class WeeklyReportContextAssembler {
                 .build();
     }
 
+    private WeeklyStatsSnapshot.JournalStats buildJournals(String userId, LocalDate from, LocalDate to) {
+        List<Journal> journals = journalService.listByRangeWithContent(userId, from, to);
+        int good = 0;
+        int normal = 0;
+        int tired = 0;
+        for (Journal j : journals) {
+            if (j.getMood() == null) {
+                continue;
+            }
+            switch (j.getMood()) {
+                case 1 -> good++;
+                case 2 -> normal++;
+                case 3 -> tired++;
+                default -> { }
+            }
+        }
+        return WeeklyStatsSnapshot.JournalStats.builder()
+                .count(journals.size()).moodGood(good).moodNormal(normal).moodTired(tired)
+                .build();
+    }
+
+    private WeeklyStatsSnapshot.ReflectionStats buildReflections(String userId, LocalDate from, LocalDate to) {
+        List<ReflectionResponse> reflections = recentReflections(userId, from, to);
+        int done = (int) reflections.stream().filter(r -> r.getResult() != null && r.getResult() == 1).count();
+        return WeeklyStatsSnapshot.ReflectionStats.builder()
+                .count(reflections.size())
+                .doneCount(done)
+                .undoneCount(reflections.size() - done)
+                .build();
+    }
+
     /** listRecentByUser 无时间窗, 这里按 createdAt 过滤到统计区间 */
     private List<ReflectionResponse> recentReflections(String userId, LocalDate from, LocalDate to) {
         return reflectionService.listRecentByUser(userId, aiProperties.getReportReflectionLimit()).stream()
@@ -309,27 +199,23 @@ public class WeeklyReportContextAssembler {
     private String buildPrompt(String userId, WeeklyStatsSnapshot snap,
                                List<Journal> journals, List<ReflectionResponse> reflections) {
         String header = buildHeader(userId, snap);
-        String study = sectionStudy(snap.getStudy());
         String habits = sectionHabits(snap.getHabits());
-        String studyModule = sectionStudyModule(snap);
         String focus = sectionFocus(snap.getFocus());
         String reflectionsSec = sectionReflections(reflections);
 
-        String full = join(header, study, habits, studyModule, focus,
-                sectionJournals(journals, true), reflectionsSec);
+        String full = join(header, habits, focus, sectionJournals(journals, true), reflectionsSec);
         if (full.length() <= AppConstant.AI_CONTEXT_CHAR_BUDGET) {
             return full;
         }
         // 降档 1: 日记只留日期与心情
-        String brief = join(header, study, habits, studyModule, focus,
-                sectionJournals(journals, false), reflectionsSec);
+        String brief = join(header, habits, focus, sectionJournals(journals, false), reflectionsSec);
         if (brief.length() <= AppConstant.AI_CONTEXT_CHAR_BUDGET) {
             log.info("周报上下文超预算, 日记正文已降档 user={}", userId);
             return brief;
         }
         // 降档 2: 再去掉心得（数字骨架必须保留, 它是 AI 评价的唯一依据）
         log.info("周报上下文超预算, 日记与心得均已降档 user={}", userId);
-        return join(header, study, habits, studyModule, focus);
+        return join(header, habits, focus);
     }
 
     private String buildHeader(String userId, WeeklyStatsSnapshot snap) {
@@ -346,28 +232,6 @@ public class WeeklyReportContextAssembler {
         return sb.toString();
     }
 
-    private String sectionStudy(WeeklyStatsSnapshot.StudyStats study) {
-        if (study == null) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder("\n## 学习时长（客观数据, 单位分钟）\n");
-        sb.append("- 合计 ").append(study.getTotalMinutes()).append(" 分钟")
-                .append(" | 日均 ").append(study.getAvgMinutesPerDay()).append(" 分钟")
-                .append(" | 有记录 ").append(study.getActiveDays()).append(" 天")
-                .append(" | 共 ").append(study.getSessionCount()).append(" 段\n");
-        sb.append("- 每日: ");
-        sb.append(study.getDaily() == null ? "无" : study.getDaily().stream()
-                .map(d -> d.getDate().substring(5) + " " + d.getMinutes())
-                .collect(Collectors.joining(" / ")));
-        sb.append("\n- 按科目: ");
-        sb.append(study.getBySubject() == null || study.getBySubject().isEmpty() ? "无记录"
-                : study.getBySubject().stream()
-                .map(s -> s.getName() + " " + s.getMinutes() + " 分钟")
-                .collect(Collectors.joining(" / ")));
-        sb.append("\n");
-        return sb.toString();
-    }
-
     private String sectionHabits(WeeklyStatsSnapshot.HabitStats habits) {
         if (habits == null || habits.getActiveHabitCount() == null || habits.getActiveHabitCount() == 0) {
             return "";
@@ -377,8 +241,12 @@ public class WeeklyReportContextAssembler {
                 .append(" | 本周打卡 ").append(habits.getCheckinTotal()).append(" 次")
                 .append(" | 覆盖率 ").append(habits.getHabitHitRatePercent()).append("%\n");
         for (WeeklyStatsSnapshot.HabitItem h : habits.getItems()) {
-            sb.append("- ").append(h.getName())
-                    .append(" | ").append(h.getCategory())
+            boolean bad = "BAD".equals(h.getHabitType());
+            sb.append("- ").append(h.getName());
+            if (bad) {
+                sb.append("（戒断类, 打卡=今天忍住了）");
+            }
+            sb.append(" | ").append(h.getCategory())
                     .append(" | 本周 ").append(h.getWeekCheckedDays()).append(" 天")
                     .append(" | 当前链 ").append(h.getCurrentStreak()).append(" 天")
                     .append(" | 最长 ").append(h.getLongestStreak()).append(" 天");
@@ -386,35 +254,6 @@ public class WeeklyReportContextAssembler {
                 sb.append(" | ⚠️ 昨日漏卡");
             }
             sb.append("\n");
-        }
-        return sb.toString();
-    }
-
-    private String sectionStudyModule(WeeklyStatsSnapshot snap) {
-        StringBuilder sb = new StringBuilder("\n## 学习模块\n");
-        WeeklyStatsSnapshot.CardStats c = snap.getCards();
-        if (c != null) {
-            sb.append("- 闪卡: 复习 ").append(c.getReviewedTotal()).append(" 张")
-                    .append(" | 覆盖 ").append(c.getReviewedDays()).append(" 天")
-                    .append(" | 记得率 ").append(c.getRememberRatePercent()).append("%")
-                    .append(" | 当前到期 ").append(c.getDueNow()).append(" 张\n");
-        }
-        WeeklyStatsSnapshot.WrongStats w = snap.getWrongs();
-        if (w != null) {
-            sb.append("- 错题: 待复习 ").append(w.getPendingNow()).append(" 道")
-                    .append(" | 本周摘除 ").append(w.getMasteredThisWeek()).append(" 道\n");
-        }
-        if (snap.getSubjects() != null && !snap.getSubjects().isEmpty()) {
-            sb.append("- 科目进度:\n");
-            for (WeeklyStatsSnapshot.SubjectProgress s : snap.getSubjects()) {
-                sb.append("    ").append(s.getName())
-                        .append(" | 章节 ").append(s.getChapterDone()).append("/").append(s.getChapterTotal())
-                        .append(" | 本周投入 ").append(s.getWeekMinutes()).append(" 分钟");
-                if (s.getDaysLeft() != null) {
-                    sb.append(" | 距考试 ").append(s.getDaysLeft()).append(" 天");
-                }
-                sb.append("\n");
-            }
         }
         return sb.toString();
     }

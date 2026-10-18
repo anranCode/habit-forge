@@ -112,7 +112,6 @@ async function logout() {
 
       <div class="col-side">
         <van-cell-group inset style="margin-top: 12px">
-          <van-cell :title="isDesktop ? '学习中心' : '📚 学习中心'" is-link label="科目章节进度 · 考试倒计时" @click="router.push('/study')" />
           <van-cell
             :title="isDesktop ? '注意力管理' : '📱 注意力管理'"
             is-link
