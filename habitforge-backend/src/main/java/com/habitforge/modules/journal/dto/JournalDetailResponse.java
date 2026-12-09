@@ -42,6 +42,12 @@ public class JournalDetailResponse {
     public static class ImageInfo {
         private String id;
         private String objectKey;
+        /**
+         * 可直接放进 &lt;img src&gt; 的短期预签名地址（形如 /images/{objectKey}?X-Amz-…）。
+         * 桶是私有的，objectKey 本身已经取不到图，前端一律用这个字段。
+         * 签发失败时为 null，前端自行降级。
+         */
+        private String url;
         private String originalName;
         private String contentType;
         private Integer fileSize;

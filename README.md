@@ -141,7 +141,7 @@ npm run dev
 | `MYSQL_ROOT_PASSWORD` | 根 compose：自带 MySQL 容器的 root 密码（必填） |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | deploy compose：宿主机 MySQL 账号（`MYSQL_USER` 默认 root）/ 密码（必填） |
 | `JWT_SECRET` | JWT 签名密钥（务必使用强随机值，如 `openssl rand -hex 32`） |
-| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 对象存储（日记图片）。⚠️ 改 `MINIO_ENDPOINT` 会同时影响后端上传与前端展示：展示路径由 nginx 的 `location /images/` 反代，**不读这个变量**，两边不一致就是「上传成功、图片裂图」 |
+| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 对象存储（日记图片）。桶是**私有**的，图片由后端签发 30 分钟有效的预签名 URL。⚠️ 签名把 `MINIO_ENDPOINT` 的 host 算进了规范请求，而 MinIO 校验时用的是它收到的 `Host` 头 —— nginx 的 `location /images/` 用 `proxy_set_header Host $proxy_host`（自动取自 `proxy_pass`），所以 `proxy_pass` 里的地址必须和 `MINIO_ENDPOINT` 一致，否则一律 `SignatureDoesNotMatch`，表现为「上传成功、图片全裂」。vite dev 的 `changeOrigin: true` 已经处理了这一点 |
 | `SPRING_DATA_REDIS_PASSWORD` | 仅当 Redis 设了 `requirepass` 时填（默认空=不鉴权）。必须写进 compose 的 `environment` 才进得了容器，写在 `.env` 却不转发会静默无效 |
 | `APP_CORS_ALLOWED_ORIGIN_PATTERNS` | CORS 允许来源（deploy compose 必填） |
 

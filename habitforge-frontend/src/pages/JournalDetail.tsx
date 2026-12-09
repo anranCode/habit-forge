@@ -184,7 +184,7 @@ export default function JournalDetail() {
                   {journal.images.map((img) => (
                     <div key={img.id} style={{ position: 'relative' }}>
                       <Image
-                        src={imageUrl(img.objectKey)}
+                        src={imageUrl(img.url ?? img.objectKey)}
                         alt={img.originalName ?? ''}
                         width={104}
                         height={104}

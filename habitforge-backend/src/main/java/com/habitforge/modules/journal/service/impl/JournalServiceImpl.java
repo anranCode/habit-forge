@@ -31,6 +31,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -406,6 +407,7 @@ public class JournalServiceImpl implements JournalService {
         return JournalDetailResponse.ImageInfo.builder()
                 .id(image.getId())
                 .objectKey(image.getObjectKey())
+                .url(publicImageUrl(image.getObjectKey()))
                 .originalName(image.getOriginalName())
                 .contentType(image.getContentType())
                 .fileSize(image.getFileSize())
@@ -413,5 +415,25 @@ public class JournalServiceImpl implements JournalService {
                 .height(image.getHeight())
                 .sortOrder(image.getSortOrder())
                 .build();
+    }
+
+    /**
+     * objectKey → 浏览器能直接放进 &lt;img src&gt; 的短期预签名地址。
+     *
+     * 桶是私有的，签名只能放在查询串里（`<img>` 发不出 Authorization 头）。这里保留签名查询串、
+     * 把路径换成对外的 /images/ 前缀 —— nginx 与 vite 都会把 /images/ 反代回桶路径。
+     * 返回相对路径：Web 走同源；APK 的页面源是 https://localhost，由前端补上后端 origin。
+     *
+     * 签发失败返回 null 而不是抛异常：一篇日记的详情不该因为一张图签不出来就整个打不开。
+     */
+    private String publicImageUrl(String objectKey) {
+        try {
+            String presigned = storageService.presignGet(objectKey, AppConstant.IMAGE_PRESIGN_TTL_SECONDS);
+            String query = URI.create(presigned).getRawQuery();
+            return AppConstant.IMAGE_URL_PREFIX + objectKey + (query == null || query.isBlank() ? "" : "?" + query);
+        } catch (Exception e) {
+            log.warn("图片预签名失败，前端将拿不到这张图 objectKey={}: {}", objectKey, e.getMessage());
+            return null;
+        }
     }
 }

@@ -152,10 +152,12 @@ export interface JournalHabitBrief {
   identityTag?: string
 }
 
-/** 日记图片（objectKey 走 /images/ 代理展示） */
+/** 日记图片。桶是私有的，必须用后端签发的 url（带预签名查询串）才能取到图 */
 export interface JournalImage {
   id: string
   objectKey: string
+  /** 形如 /images/{objectKey}?X-Amz-…；签发失败时为 null */
+  url?: string | null
   originalName?: string
   contentType: string
   fileSize?: number

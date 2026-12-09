@@ -88,4 +88,17 @@ public final class AppConstant {
     /** 允许上传的图片 MIME 类型 */
     public static final java.util.Set<String> IMAGE_CONTENT_TYPES =
             java.util.Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
+
+    /**
+     * 日记图片对外路径前缀：nginx 与 vite 都把 /images/ 反代到 MinIO 桶路径。
+     * 桶是私有的，所以这个前缀后面必须跟预签名查询串才取得到图。
+     */
+    public static final String IMAGE_URL_PREFIX = "/images/";
+
+    /**
+     * 图片预签名 URL 有效期（秒）。够一次浏览 + 放大预览；
+     * 过期后图片会 403，重新拉一次详情即可换到新签名。
+     */
+    public static final int IMAGE_PRESIGN_TTL_SECONDS = 30 * 60;
+
 }
