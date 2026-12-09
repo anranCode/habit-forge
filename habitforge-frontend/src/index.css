@@ -185,3 +185,37 @@ body {
   font-size: 13px;
 }
 
+/* ---------- 移动端（APK / 手机浏览器）---------- */
+@media (max-width: 768px) {
+  .app-header {
+    padding: 0 12px;
+    padding-top: env(safe-area-inset-top);
+    gap: 8px;
+  }
+
+  .app-content {
+    padding: 12px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* 标题和操作按钮在窄屏上换行，否则「新建习惯」会被挤出屏幕 */
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .page-title {
+    font-size: 19px;
+  }
+
+  /* iOS/Android 输入框字号小于 16px 会被自动放大，这里兜一层 */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+

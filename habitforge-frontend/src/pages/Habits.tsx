@@ -183,6 +183,7 @@ export default function Habits() {
           columns={columns}
           dataSource={habits}
           pagination={false}
+          scroll={{ x: 760 }}
           locale={{ emptyText: <Empty description="还没有习惯，先创建一个吧" /> }}
           onRow={(r) => ({
             onClick: () => navigate(`/habits/${r.id}`),

@@ -61,3 +61,12 @@ habitforge-frontend/audit-sweep.txt
 
 # 本地协作工具的会话/记忆数据（本机环境，不入库）
 .workbuddy/
+
+# Android 打包产物（APK 体积大且可重新构建，不入库）
+*.apk
+*.aab
+release/
+habitforge-frontend/android/app/build/
+habitforge-frontend/android/build/
+habitforge-frontend/android/.gradle/
+habitforge-frontend/android/local.properties

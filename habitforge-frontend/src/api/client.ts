@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios'
 import type { ApiResult } from '@/types'
 import { getToken, clearToken } from '@/utils/storage'
+import { getApiBase } from '@/config/api'
 import { toast } from './feedback'
 
 const client = axios.create({
@@ -8,8 +9,10 @@ const client = axios.create({
   timeout: 15000
 })
 
-// 请求拦截：注入 token
+// 请求拦截：注入 token + 每次请求重新取 baseURL
+// （APK 里用户可以在登录页改服务器地址，改完不用重启，下次请求就生效）
 client.interceptors.request.use((config) => {
+  config.baseURL = getApiBase()
   const token = getToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config

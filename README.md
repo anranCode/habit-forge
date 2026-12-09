@@ -145,6 +145,34 @@ npm run dev
 | `SPRING_DATA_REDIS_PASSWORD` | 仅当 Redis 设了 `requirepass` 时填（默认空=不鉴权）。必须写进 compose 的 `environment` 才进得了容器，写在 `.env` 却不转发会静默无效 |
 | `APP_CORS_ALLOWED_ORIGIN_PATTERNS` | CORS 允许来源（deploy compose 必填） |
 
+## Android App（Capacitor）
+
+前端是 React SPA，用 Capacitor 套一层 WebView 壳即可打成 APK，业务代码零改动。
+
+```
+habitforge-frontend/android/   # Capacitor 生成的原生工程（com.habitforge.app）
+```
+
+**构建步骤**
+
+```bash
+cd habitforge-frontend
+npm run build:app          # 产出 dist/（mode=app）
+npx cap sync android       # 拷贝 dist 到 android/app/src/main/assets/public
+cd android
+./gradlew.bat assembleDebug
+# 产物：android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+**两个必须知道的点**
+
+1. **JDK 21**：Capacitor 8 的 android 模块以 Java 21 编译，本机默认 JDK 17 会报「无效的源发行版：21」。`android/gradle.properties` 里的 `org.gradle.java.home` 已指向本地 JDK 21，换机器时改这一行或删除后改用 `JAVA_HOME`。
+2. **后端地址**：APK 里页面由 `https://localhost` 提供，相对路径 `/api/v1` 打不到后端，必须用绝对地址。默认值是 `http://10.0.2.2:8080/api/v1`（模拟器访问宿主机），真机上在**登录页 →「服务器地址」**里改成 `192.168.x.x:8081` 即可，改完立即生效、无需重新打包。地址存在 localStorage 的 `habitforge.apiBase`。
+
+**明文流量**：内网后端没有 HTTPS，`AndroidManifest.xml` 已加 `android:usesCleartextTraffic="true"`，否则 Android 9+ 会直接拦掉请求。
+
+**签名**：当前产出的是 **debug 包**，可直接侧载安装，但无法上架应用商店、也不能覆盖升级正式包。要发版请生成自己的 keystore 并配置 `signingConfigs.release`（keystore 务必妥善备份，丢失后无法对已安装用户升级）。
+
 ## AI 辅助开发：antd MCP / CLI
 
 前端重写后接入了 Ant Design 官方工具链，让 AI 在写页面前能查到准确的组件 API，而不是凭记忆猜：

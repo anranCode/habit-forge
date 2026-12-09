@@ -6,11 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "antd": "^6.7.3",
     "axios": "^1.12.2",
     "dayjs": "^1.11.13",
@@ -19,6 +24,7 @@
     "react-router-dom": "^7.9.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
