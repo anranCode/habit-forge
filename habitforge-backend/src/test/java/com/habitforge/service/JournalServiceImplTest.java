@@ -26,6 +26,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -35,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -188,5 +190,19 @@ class JournalServiceImplTest {
         BusinessException e = assertThrows(BusinessException.class,
                 () -> journalService.addHabit(USER_ID, JOURNAL_ID, HABIT_ID));
         assertEquals(2001, e.getCode());
+    }
+    @Test
+    void uploadImage_magicBytesMismatch_returns4005() {
+        mockRateLimitOk();
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+
+        // 声明是 PNG，内容其实是 JPEG
+        byte[] jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0};
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", jpeg);
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> journalService.uploadImage(USER_ID, JOURNAL_ID, file));
+        assertEquals(4005, e.getCode());
+        verify(storageService, never()).putObject(anyString(), any(), anyLong(), anyString());
     }
 }

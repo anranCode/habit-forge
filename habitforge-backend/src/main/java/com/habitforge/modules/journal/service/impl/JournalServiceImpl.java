@@ -242,8 +242,9 @@ public class JournalServiceImpl implements JournalService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的图片");
         }
-        String contentType = file.getContentType();
-        if (contentType == null || !AppConstant.IMAGE_CONTENT_TYPES.contains(contentType.toLowerCase())) {
+        // MIME 一律小写归一：它来自客户端，大小写不可信，后面还要拿它做 switch
+        String contentType = file.getContentType() == null ? null : file.getContentType().toLowerCase();
+        if (contentType == null || !AppConstant.IMAGE_CONTENT_TYPES.contains(contentType)) {
             throw new BusinessException(ErrorCode.IMAGE_TYPE_INVALID);
         }
         if (file.getSize() > AppConstant.IMAGE_MAX_SIZE) {
@@ -256,6 +257,13 @@ public class JournalServiceImpl implements JournalService {
         } catch (IOException e) {
             log.error("读取上传文件失败", e);
             throw new BusinessException(ErrorCode.STORAGE_ERROR);
+        }
+
+        // 光看 Content-Type 不够：那是浏览器报的，随便一个请求就能把任意字节声明成 image/jpeg。
+        // 桶现在已经私有，风险不再是「被当脚本执行」，但仍要保证库里存的确实是图片。
+        if (!magicMatches(bytes, contentType)) {
+            log.warn("上传文件头与声明的 MIME 不符 user={}, declared={}", userId, contentType);
+            throw new BusinessException(ErrorCode.IMAGE_TYPE_INVALID);
         }
 
         // 宽高：ImageIO 尝试读取，webp 等读不出置 null
@@ -271,7 +279,7 @@ public class JournalServiceImpl implements JournalService {
             // 读不出宽高不影响上传
         }
 
-        String ext = switch (contentType.toLowerCase()) {
+        String ext = switch (contentType) {
             case "image/png" -> "png";
             case "image/webp" -> "webp";
             case "image/gif" -> "gif";
@@ -435,5 +443,25 @@ public class JournalServiceImpl implements JournalService {
             log.warn("图片预签名失败，前端将拿不到这张图 objectKey={}: {}", objectKey, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 文件头是否与声明的 MIME 一致。只看魔术字节，不做完整解码
+     * （5MB 的图全量 decode 一遍只为验类型，代价太高）。
+     */
+    private static boolean magicMatches(byte[] b, String contentType) {
+        if (b == null || b.length < 12) {
+            return false;
+        }
+        return switch (contentType) {
+            case "image/jpeg" -> (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
+            case "image/png" -> (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'
+                    && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A;
+            case "image/gif" -> b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8'
+                    && (b[4] == '7' || b[4] == '9') && b[5] == 'a';
+            case "image/webp" -> b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+            default -> false;
+        };
     }
 }
