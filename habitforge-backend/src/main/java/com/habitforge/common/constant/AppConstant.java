@@ -101,4 +101,11 @@ public final class AppConstant {
      */
     public static final int IMAGE_PRESIGN_TTL_SECONDS = 30 * 60;
 
+    /**
+     * 日记日期允许的「未来」容差（天）。
+     *
+     * 服务端按 TZ=Asia/Shanghai 算今天，客户端按设备时区算今天。用户在新西兰（UTC+13）
+     * 写日记时，他的「今天」比服务端早一天，零容差会被 4003 直接打回。
+     */
+    public static final int JOURNAL_FUTURE_TOLERANCE_DAYS = 1;
 }

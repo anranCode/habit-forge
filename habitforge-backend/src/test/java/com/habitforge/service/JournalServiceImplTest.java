@@ -167,10 +167,26 @@ class JournalServiceImplTest {
         mockRateLimitOk();
 
         JournalCreateRequest req = new JournalCreateRequest();
-        req.setJournalDate(LocalDate.now().plusDays(1));
+        // 容差是 1 天（跨时区时设备上的「今天」可能领先服务端一天），所以要用 +2 才会被拒
+        req.setJournalDate(LocalDate.now().plusDays(2));
         BusinessException e = assertThrows(BusinessException.class, () -> journalService.create(USER_ID, req));
         assertEquals(4003, e.getCode());
         verify(journalMapper, never()).insert(any(Journal.class));
+    }
+
+    @Test
+    void create_oneDayAhead_acceptedForTimeZoneTolerance() {
+        mockRateLimitOk();
+        mockInsertFillsId();
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+        when(journalHabitMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(journalImageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        JournalCreateRequest req = new JournalCreateRequest();
+        req.setJournalDate(LocalDate.now().plusDays(1));
+        req.setHabitIds(List.of());
+
+        assertEquals(JOURNAL_ID, journalService.create(USER_ID, req).getId());
     }
 
     @Test

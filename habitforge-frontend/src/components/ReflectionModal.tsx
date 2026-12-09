@@ -3,6 +3,7 @@ import { App, Form, Input, Modal, Rate, Segmented, Typography } from 'antd'
 import type { Reflection } from '@/types'
 import { apiCreateJournal, apiCreateReflection, apiTodayJournal, apiUpdateReflection } from '@/api'
 import { FEELING_OPTIONS } from '@/utils/format'
+import { todayStr } from '@/utils/date'
 
 interface Props {
   open: boolean
@@ -74,9 +75,12 @@ export default function ReflectionModal({ open, habit, reflection, onClose, onSa
 
   /** 确保今日日记存在：心得必须挂在某篇日记下 */
   const ensureTodayJournal = async (): Promise<string> => {
-    const existing = await apiTodayJournal()
+    const today = todayStr()
+    const existing = await apiTodayJournal(today)
     if (existing) return existing.id
-    const created = await apiCreateJournal({})
+    // 必须显式带上日期：不传就用服务端当天。设备与服务端时区不一致时，
+    // 这条心得会被挂到「昨天」那篇上，用户在今天的列表里根本看不见。
+    const created = await apiCreateJournal({ journalDate: today })
     return created.id
   }
 

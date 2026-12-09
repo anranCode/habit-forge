@@ -55,7 +55,7 @@ export default function Home() {
   const [editorOpen, setEditorOpen] = useState(false)
 
   const loadJournal = useCallback(async () => {
-    const j = await apiTodayJournal().catch(() => null)
+    const j = await apiTodayJournal(todayStr()).catch(() => null)
     setJournal(j)
     setReflections(j ? await apiReflectionsByJournal(j.id).catch(() => []) : [])
   }, [])

@@ -32,7 +32,8 @@ export default function JournalFormPage() {
 
       // 一天只有一篇记录：今天已经写过就直接去编辑那篇，
       // 否则继续填完提交会被后端以 4002「这一天已经写过日记啦」打回，白填一遍。
-      const today = await apiTodayJournal().catch(() => null)
+      // 必须和下面提交时用同一个日期（客户端今天），否则跨时区时两边查的不是同一天。
+      const today = await apiTodayJournal(todayStr()).catch(() => null)
       if (today) {
         message.info('今天已经有记录了，正在打开它')
         navigate(`/journals/${today.id}/edit`, { replace: true })

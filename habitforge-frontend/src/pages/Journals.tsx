@@ -20,7 +20,8 @@ export default function Journals() {
       const from = dayjs().subtract(89, 'day').format('YYYY-MM-DD')
       const [list, today] = await Promise.all([
         apiJournalsByRange(from, to),
-        apiTodayJournal().catch(() => null)
+        // 传客户端的今天：服务端按 Asia/Shanghai 算，设备在别的时区时两边差一天
+        apiTodayJournal(to).catch(() => null)
       ])
       setItems(list)
       setHasToday(Boolean(today))

@@ -15,8 +15,13 @@ public interface JournalService {
     /** 创建日记（habitIds=null 时自动关联当日已打卡习惯） */
     JournalDetailResponse create(String userId, JournalCreateRequest request);
 
-    /** 今日日记，未写返回 null */
-    JournalDetailResponse getToday(String userId);
+    /**
+     * 某天的日记，未写返回 null。
+     *
+     * @param date 客户端认定的「今天」；null 时退回服务端当天。必须由调用方传：
+     *             服务端时区（Asia/Shanghai）和设备时区不一致时，两边的「今天」会差一天。
+     */
+    JournalDetailResponse getToday(String userId, LocalDate date);
 
     /** 按日期范围查询摘要列表（journalDate 倒序） */
     List<JournalSummaryResponse> listByRange(String userId, LocalDate from, LocalDate to);

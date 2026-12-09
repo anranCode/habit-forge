@@ -32,10 +32,16 @@ public class JournalController {
         return Result.success(journalService.create(SecurityUtils.getCurrentUserId(), request), "日记保存成功");
     }
 
-    /** 今日日记（未写返回 null） */
+    /**
+     * 某天的日记（未写返回 null）。
+     * date 缺省为服务端当天，但客户端应当传自己认定的今天：
+     * 服务端跑在 Asia/Shanghai，设备在别的时区时两边的「今天」会差一天，
+     * 心得就可能挂到昨天的日记上。
+     */
     @GetMapping("/today")
-    public Result<JournalDetailResponse> today() {
-        return Result.success(journalService.getToday(SecurityUtils.getCurrentUserId()));
+    public Result<JournalDetailResponse> today(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return Result.success(journalService.getToday(SecurityUtils.getCurrentUserId(), date));
     }
 
     /** 按日期查询（date 单天）或按范围查询（from/to，≤366天） */

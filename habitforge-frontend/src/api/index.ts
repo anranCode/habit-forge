@@ -76,7 +76,13 @@ export const apiCreateJournal = (data: JournalCreatePayload) =>
   client.post<never, JournalDetail>('/journals', data)
 
 /** 今日日记，未写时 data 为 null */
-export const apiTodayJournal = () => client.get<never, JournalDetail | null>('/journals/today')
+/**
+ * 某天的日记（默认服务端当天）。
+ * 一律传客户端的 todayStr()：服务端跑在 Asia/Shanghai，设备在别的时区时
+ * 两边的「今天」差一天，心得会被挂到昨天的日记上。
+ */
+export const apiTodayJournal = (date?: string) =>
+  client.get<never, JournalDetail | null>('/journals/today', { params: { date } })
 
 export const apiJournalsByRange = (from: string, to: string) =>
   client.get<never, JournalSummary[]>('/journals', { params: { from, to } })

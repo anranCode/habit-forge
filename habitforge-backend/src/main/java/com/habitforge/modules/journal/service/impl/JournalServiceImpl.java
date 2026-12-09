@@ -73,7 +73,9 @@ public class JournalServiceImpl implements JournalService {
         }
 
         LocalDate date = request.getJournalDate() != null ? request.getJournalDate() : LocalDate.now();
-        if (date.isAfter(LocalDate.now())) {
+        // 容差 1 天：日期由客户端按设备时区算，服务端按 Asia/Shanghai 算。
+        // 用户在 UTC+13（如新西兰）写日记时他的「今天」领先服务端一天，零容差会直接 4003。
+        if (date.isAfter(LocalDate.now().plusDays(AppConstant.JOURNAL_FUTURE_TOLERANCE_DAYS))) {
             throw new BusinessException(ErrorCode.JOURNAL_DATE_INVALID);
         }
 
@@ -102,10 +104,11 @@ public class JournalServiceImpl implements JournalService {
     }
 
     @Override
-    public JournalDetailResponse getToday(String userId) {
+    public JournalDetailResponse getToday(String userId, LocalDate date) {
+        LocalDate day = date != null ? date : LocalDate.now();
         Journal journal = journalMapper.selectOne(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
-                .eq(Journal::getJournalDate, LocalDate.now())
+                .eq(Journal::getJournalDate, day)
                 .last("LIMIT 1"));
         return journal == null ? null : buildDetail(journal);
     }
