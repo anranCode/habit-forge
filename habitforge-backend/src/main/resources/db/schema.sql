@@ -180,11 +180,16 @@ CREATE TABLE IF NOT EXISTS journals (
     title           VARCHAR(200)    NULL COMMENT '标题',
     mood            TINYINT         NULL COMMENT '心情: 1😊好 2😐一般 3😫疲惫',
     content         TEXT            NULL COMMENT '正文(自由文本)',
+    deleted_at      DATETIME(3)     NOT NULL DEFAULT '1970-01-01 00:00:00.000' COMMENT '软删时间; 1970-01-01 = 未删除',
     created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    UNIQUE KEY uk_user_date (user_id, journal_date),
-    INDEX idx_journal_date (journal_date)
+    -- 唯一键带上 deleted_at: 软删掉的那天可以重新写一篇。
+    -- deleted_at 用哨兵值而非 NULL —— MySQL 唯一索引不对 NULL 去重,
+    -- 可空的话「一天一篇」会静默失效(create 靠 DuplicateKeyException 返 4002)。
+    UNIQUE KEY uk_user_date_alive (user_id, journal_date, deleted_at),
+    INDEX idx_journal_date (journal_date),
+    INDEX idx_user_alive_date (user_id, deleted_at, journal_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='日记表';
 
 -- ============================================================

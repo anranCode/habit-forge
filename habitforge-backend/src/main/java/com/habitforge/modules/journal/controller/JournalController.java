@@ -82,6 +82,12 @@ public class JournalController {
         return Result.success(null, "删除成功");
     }
 
+    /** 恢复软删除的日记（暂无前端入口，供误删后人工恢复） */
+    @PostMapping("/{id}/restore")
+    public Result<JournalDetailResponse> restore(@PathVariable String id) {
+        return Result.success(journalService.restore(SecurityUtils.getCurrentUserId(), id), "已恢复");
+    }
+
     /** 关联习惯（重复关联幂等） */
     @PostMapping("/{id}/habits")
     public Result<JournalDetailResponse> addHabit(@PathVariable String id, @Valid @RequestBody HabitLinkRequest request) {

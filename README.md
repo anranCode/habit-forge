@@ -113,14 +113,16 @@ npm run dev
 | GET | `/checkins/month?month=2026-08` | 月度打卡日期（热力图） |
 | GET | `/checkins/habit/{habitId}` | 某习惯的打卡历史 |
 | GET | `/streaks/top` | 习惯链排行 |
-| GET/POST | `/journals` · `/journals/{id}` | 日记 CRUD（`GET /journals` 需 `date` 或 `from`+`to`） |
-| GET | `/journals/today` | 今日日记（未写时 `data=null`） |
-| POST/DELETE | `/journals/{id}/images` | 日记图片上传 / 删除 |
+| GET/POST | `/journals` · `/journals/{id}` | 日记 CRUD（`GET /journals` 需 `date` 或 `from`+`to`；`DELETE` 是软删） |
+| GET | `/journals/today?date=YYYY-MM-DD` | 某天日记（未写时 `data=null`）；`date` 缺省为服务端当天，客户端应传自己的今天 |
+| POST | `/journals/{id}/restore` | 恢复软删除的日记（暂无前端入口） |
+| POST/DELETE | `/journals/{id}/images` | 日记图片上传 / 删除（桶私有，响应里带 `url` 预签名地址） |
 | GET/POST | `/reflections` · `/reflections/{id}` | 心得 CRUD（`GET /journal/{id}`、`/habit/{id}` 按来源查） |
 
 统一响应格式：`{ code, message, data, timestamp }`，code=200 成功，401 未登录，3001 今日已打卡等业务码见 `ErrorCode.java`。
 
-> 注意：同一天只能有一篇日记（`4002`）。前端在「写今日记录」入口会先查今日是否已有记录，有则直接跳到那篇的编辑页，避免用户填完才被打回。
+> 注意：同一天只能有一篇活跃日记（`4002`）。唯一键是 `(user_id, journal_date, deleted_at)`，软删掉的那天可以重新写一篇。
+> 前端在「写今日记录」入口会先查今日是否已有记录，有则直接跳到那篇的编辑页，避免用户填完才被打回。
 
 ## 设计要点
 

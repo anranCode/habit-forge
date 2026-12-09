@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { App, Button, Card, Form, Input, Segmented, Skeleton, Space, Typography } from 'antd'
+import { App, Button, Card, DatePicker, Form, Input, Segmented, Skeleton, Space, Typography } from 'antd'
+import dayjs, { type Dayjs } from 'dayjs'
 import type { JournalUpdatePayload } from '@/types'
 import { apiCreateJournal, apiJournalDetail, apiTodayJournal, apiUpdateJournal } from '@/api'
 import { MOOD_OPTIONS } from '@/utils/format'
 import { todayStr } from '@/utils/date'
 
 interface FormValues {
+  journalDate?: Dayjs
   title?: string
   mood?: number
   content?: string
@@ -26,7 +28,12 @@ export default function JournalFormPage() {
     try {
       if (id) {
         const j = await apiJournalDetail(id)
-        form.setFieldsValue({ title: j.title, mood: j.mood, content: j.content })
+        form.setFieldsValue({
+          journalDate: dayjs(j.journalDate),
+          title: j.title,
+          mood: j.mood ?? 0,
+          content: j.content
+        })
         return
       }
 
@@ -50,13 +57,18 @@ export default function JournalFormPage() {
   const onFinish = async (values: FormValues) => {
     setSaving(true)
     try {
+      // 空串 = 清空、0 = 清除心情：后端用这个约定区分「没传」和「显式置空」，
+      // 否则「把今天写的正文删掉」这种正常操作永远保存不了。
       const payload: JournalUpdatePayload = {
-        title: values.title?.trim() || undefined,
-        mood: values.mood,
-        content: values.content?.trim() || undefined
+        title: values.title?.trim() ?? '',
+        mood: values.mood ?? 0,
+        content: values.content?.trim() ?? ''
       }
       if (isEdit && id) {
-        await apiUpdateJournal(id, payload)
+        await apiUpdateJournal(id, {
+          ...payload,
+          journalDate: values.journalDate?.format('YYYY-MM-DD')
+        })
         message.success('已保存')
         navigate(`/journals/${id}`)
       } else {
@@ -90,14 +102,38 @@ export default function JournalFormPage() {
       </div>
 
       <Card>
-        <Form<FormValues> form={form} layout="vertical" requiredMark={false} onFinish={onFinish}>
+        <Form<FormValues>
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={onFinish}
+          initialValues={{ mood: 0 }}
+        >
+          {isEdit && (
+            <Form.Item
+              name="journalDate"
+              label="日期"
+              extra="补写时选错了日子，改这里即可，图片和心得会跟着走"
+            >
+              <DatePicker
+                style={{ width: '100%' }}
+                allowClear={false}
+                // 与服务端容差一致：最多允许晚一天（设备时区领先服务端时，「今天」会早一天到）
+                disabledDate={(d) => d.isAfter(dayjs().add(1, 'day'), 'day')}
+              />
+            </Form.Item>
+          )}
+
           <Form.Item name="title" label="标题（可选）">
             <Input placeholder="给今天起个名字" maxLength={80} showCount />
           </Form.Item>
 
           <Form.Item name="mood" label="今天心情">
             <Segmented
-              options={MOOD_OPTIONS.map((m) => ({ value: m.value, label: `${m.emoji} ${m.label}` }))}
+              options={[
+                ...MOOD_OPTIONS.map((m) => ({ value: m.value, label: `${m.emoji} ${m.label}` })),
+                { value: 0, label: '不填' }
+              ]}
             />
           </Form.Item>
 

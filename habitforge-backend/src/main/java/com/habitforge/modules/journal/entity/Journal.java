@@ -30,6 +30,12 @@ public class Journal {
 
     private String content;
 
+    /**
+     * 软删除时间戳；等于 AppConstant.JOURNAL_ALIVE（1970-01-01）表示未删除。
+     * 不用 null 表示「未删除」，否则 uk_user_date_alive 对 NULL 不去重，一天一篇的约束会失效。
+     */
+    private LocalDateTime deletedAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

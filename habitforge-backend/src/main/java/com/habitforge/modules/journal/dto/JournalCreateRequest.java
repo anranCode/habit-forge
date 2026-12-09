@@ -20,9 +20,9 @@ public class JournalCreateRequest {
     @Size(max = 200, message = "标题最长 200 字")
     private String title;
 
-    /** 心情: 1好 2一般 3疲惫（可不填） */
-    @Min(value = 1, message = "心情取值 1-3")
-    @Max(value = 3, message = "心情取值 1-3")
+    /** 心情: 1好 2一般 3疲惫；0 或不填 = 不记录心情 */
+    @Min(value = 0, message = "心情取值 0-3（0 表示不填）")
+    @Max(value = 3, message = "心情取值 0-3（0 表示不填）")
     private Integer mood;
 
     @Size(max = 10000, message = "正文最长 10000 字")

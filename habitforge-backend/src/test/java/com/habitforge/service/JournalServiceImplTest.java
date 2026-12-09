@@ -3,6 +3,7 @@ package com.habitforge.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.habitforge.common.constant.AppConstant;
 import com.habitforge.common.exception.BusinessException;
 import com.habitforge.common.util.RedisUtil;
 import com.habitforge.modules.checkin.service.CheckinService;
@@ -10,6 +11,7 @@ import com.habitforge.modules.habit.entity.Habit;
 import com.habitforge.modules.habit.mapper.HabitMapper;
 import com.habitforge.modules.journal.dto.JournalCreateRequest;
 import com.habitforge.modules.journal.dto.JournalDetailResponse;
+import com.habitforge.modules.journal.dto.JournalUpdateRequest;
 import com.habitforge.modules.journal.entity.Journal;
 import com.habitforge.modules.journal.entity.JournalHabit;
 import com.habitforge.modules.journal.entity.JournalImage;
@@ -30,6 +32,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,6 +87,8 @@ class JournalServiceImplTest {
         j.setId(JOURNAL_ID);
         j.setUserId(userId);
         j.setJournalDate(LocalDate.now());
+        // 未删除哨兵值：getOwned 用它之外的任何值判定为已删
+        j.setDeletedAt(AppConstant.JOURNAL_ALIVE);
         return j;
     }
 
@@ -190,6 +195,96 @@ class JournalServiceImplTest {
     }
 
     @Test
+    void getOwned_softDeleted_returns4001() {
+        Journal deleted = journalOf(USER_ID);
+        deleted.setDeletedAt(LocalDateTime.now());
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(deleted);
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> journalService.getDetail(USER_ID, JOURNAL_ID));
+        assertEquals(4001, e.getCode());
+    }
+
+    @Test
+    void delete_softDeletesAndKeepsImages() {
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+
+        journalService.delete(USER_ID, JOURNAL_ID);
+
+        // 只做一次带 WHERE 的 UPDATE，不再删行、不再动 MinIO
+        verify(journalMapper).update(any(), any());
+        verify(journalMapper, never()).deleteById(anyString());
+        verify(storageService, never()).deleteObjectQuietly(anyString());
+    }
+
+    @Test
+    void restore_alreadyAlive_isIdempotent() {
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+        when(journalHabitMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(journalImageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        JournalDetailResponse resp = journalService.restore(USER_ID, JOURNAL_ID);
+
+        assertEquals(JOURNAL_ID, resp.getId());
+        verify(journalMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void restore_conflictsWithNewerJournal_returns4002() {
+        Journal deleted = journalOf(USER_ID);
+        deleted.setDeletedAt(LocalDateTime.now());
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(deleted);
+        when(journalMapper.update(any(), any())).thenThrow(new DuplicateKeyException("uk_user_date_alive"));
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> journalService.restore(USER_ID, JOURNAL_ID));
+        assertEquals(4002, e.getCode());
+    }
+
+    @Test
+    void update_usesExplicitSet_soFieldsCanBeCleared() {
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+        when(journalHabitMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(journalImageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        JournalUpdateRequest req = new JournalUpdateRequest();
+        req.setTitle("");
+        req.setContent("");
+        req.setMood(0);
+        journalService.update(USER_ID, JOURNAL_ID, req);
+
+        // updateById 的非空策略会跳过 null，清空就永远写不进去 —— 必须走显式 SET
+        verify(journalMapper).update(any(), any());
+        verify(journalMapper, never()).updateById(any(Journal.class));
+    }
+
+    @Test
+    void update_nothingProvided_skipsWrite() {
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+        when(journalHabitMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(journalImageMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+
+        journalService.update(USER_ID, JOURNAL_ID, new JournalUpdateRequest());
+
+        verify(journalMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void uploadImage_magicBytesMismatch_returns4005() {
+        mockRateLimitOk();
+        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
+
+        // 声明是 PNG，内容其实是 JPEG
+        byte[] jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0};
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", jpeg);
+
+        BusinessException e = assertThrows(BusinessException.class,
+                () -> journalService.uploadImage(USER_ID, JOURNAL_ID, file));
+        assertEquals(4005, e.getCode());
+        verify(storageService, never()).putObject(anyString(), any(), anyLong(), anyString());
+    }
+
+    @Test
     void getDetail_crossUser_returns4001() {
         when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf("user-b"));
 
@@ -206,19 +301,5 @@ class JournalServiceImplTest {
         BusinessException e = assertThrows(BusinessException.class,
                 () -> journalService.addHabit(USER_ID, JOURNAL_ID, HABIT_ID));
         assertEquals(2001, e.getCode());
-    }
-    @Test
-    void uploadImage_magicBytesMismatch_returns4005() {
-        mockRateLimitOk();
-        when(journalMapper.selectById(JOURNAL_ID)).thenReturn(journalOf(USER_ID));
-
-        // 声明是 PNG，内容其实是 JPEG
-        byte[] jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0};
-        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", jpeg);
-
-        BusinessException e = assertThrows(BusinessException.class,
-                () -> journalService.uploadImage(USER_ID, JOURNAL_ID, file));
-        assertEquals(4005, e.getCode());
-        verify(storageService, never()).putObject(anyString(), any(), anyLong(), anyString());
     }
 }

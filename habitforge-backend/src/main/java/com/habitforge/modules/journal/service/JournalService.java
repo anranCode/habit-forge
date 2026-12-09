@@ -37,8 +37,14 @@ public interface JournalService {
 
     JournalDetailResponse update(String userId, String id, JournalUpdateRequest request);
 
-    /** 物理删除 + 子表 CASCADE + MinIO 对象 best-effort 清理 */
+    /**
+     * 软删除：置 journals.deleted_at，子表与 MinIO 对象一律保留，可用 restore 恢复。
+     * 日记是十年尺度的数据，误删不该不可逆。
+     */
     void delete(String userId, String id);
+
+    /** 恢复一篇软删除的日记；目标日期已有活跃日记时抛 JOURNAL_DUPLICATE(4002) */
+    JournalDetailResponse restore(String userId, String id);
 
     /** 关联习惯（双归属校验，重复关联幂等） */
     JournalDetailResponse addHabit(String userId, String journalId, String habitId);

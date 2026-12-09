@@ -198,8 +198,13 @@ export interface JournalCreatePayload {
 }
 
 export interface JournalUpdatePayload {
+  /** 改日期：补写时选错日子不必删了重建 */
+  journalDate?: string
+  /** 传 '' 表示清空标题 */
   title?: string
+  /** 传 0 表示清除心情（1-3 为有效取值） */
   mood?: number
+  /** 传 '' 表示清空正文 */
   content?: string
 }
 

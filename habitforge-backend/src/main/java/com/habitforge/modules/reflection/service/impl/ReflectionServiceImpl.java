@@ -1,6 +1,7 @@
 package com.habitforge.modules.reflection.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.habitforge.common.constant.AppConstant;
 import com.habitforge.common.exception.BusinessException;
 import com.habitforge.common.exception.ErrorCode;
 import com.habitforge.modules.checkin.entity.Checkin;
@@ -150,6 +151,12 @@ public class ReflectionServiceImpl implements ReflectionService {
         Map<String, Journal> journalMap = journalMapper.selectBatchIds(journalIds).stream()
                 .collect(Collectors.toMap(Journal::getId, Function.identity()));
         return list.stream()
+                // 日记软删后心得行仍在（没有 CASCADE 了），这里必须自己滤掉，
+                // 否则「相关心得」会列出点进去 404 的条目
+                .filter(r -> {
+                    Journal j = journalMap.get(r.getJournalId());
+                    return j != null && AppConstant.JOURNAL_ALIVE.equals(j.getDeletedAt());
+                })
                 .map(r -> toResponse(r, habit.getName(), journalMap.get(r.getJournalId())))
                 .toList();
     }
@@ -166,6 +173,7 @@ public class ReflectionServiceImpl implements ReflectionService {
         // (习惯名富化是不可并入的批量点查, 见下方 selectBatchIds。)
         List<Journal> journals = journalMapper.selectList(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .orderByDesc(Journal::getCreatedAt)
                 .last("LIMIT " + limit));
         if (journals.isEmpty()) {

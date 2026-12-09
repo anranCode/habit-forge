@@ -1,6 +1,7 @@
 package com.habitforge.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.habitforge.common.constant.AppConstant;
 import com.habitforge.common.exception.BusinessException;
 import com.habitforge.modules.checkin.entity.Checkin;
 import com.habitforge.modules.checkin.service.CheckinService;
@@ -30,6 +31,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -164,9 +166,11 @@ class ReflectionServiceImplTest {
         Journal jOld = new Journal();
         jOld.setId("journal-old");
         jOld.setJournalDate(LocalDate.now().minusDays(2));
+        jOld.setDeletedAt(AppConstant.JOURNAL_ALIVE);
         Journal jNew = new Journal();
         jNew.setId("journal-new");
         jNew.setJournalDate(LocalDate.now());
+        jNew.setDeletedAt(AppConstant.JOURNAL_ALIVE);
         when(journalMapper.selectBatchIds(any())).thenReturn(List.of(jOld, jNew));
 
         List<ReflectionResponse> list = reflectionService.listByHabit(USER_ID, HABIT_ID);
@@ -175,6 +179,28 @@ class ReflectionServiceImplTest {
         assertEquals("journal-new", list.get(0).getJournalId());
         assertEquals(LocalDate.now(), list.get(0).getJournalDate());
         assertEquals("journal-old", list.get(1).getJournalId());
+    }
+
+    /** 日记软删后心得行还在（不再 CASCADE），列表不能列出点进去 404 的条目 */
+    @Test
+    void listByHabit_skipsReflectionsOfSoftDeletedJournals() {
+        when(habitMapper.selectById(HABIT_ID)).thenReturn(habit(USER_ID));
+
+        HabitReflection r = new HabitReflection();
+        r.setId("ref-gone");
+        r.setJournalId("journal-gone");
+        r.setHabitId(HABIT_ID);
+        r.setResult(1);
+        r.setCreatedAt(LocalDateTime.now());
+        when(reflectionMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(r));
+
+        Journal gone = new Journal();
+        gone.setId("journal-gone");
+        gone.setJournalDate(LocalDate.now());
+        gone.setDeletedAt(LocalDateTime.now());
+        when(journalMapper.selectBatchIds(any())).thenReturn(List.of(gone));
+
+        assertTrue(reflectionService.listByHabit(USER_ID, HABIT_ID).isEmpty());
     }
 
     /** AI 上下文路径: 日记只查一次(带 LIMIT)且复用为 journal map, 不再有 selectBatchIds 重复查询; 心得时间倒序 */

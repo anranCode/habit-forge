@@ -1,6 +1,7 @@
 package com.habitforge.modules.journal.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.habitforge.common.constant.AppConstant;
 import com.habitforge.common.exception.BusinessException;
 import com.habitforge.common.exception.ErrorCode;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
@@ -82,9 +84,10 @@ public class JournalServiceImpl implements JournalService {
         Journal journal = new Journal();
         journal.setUserId(userId);
         journal.setJournalDate(date);
-        journal.setTitle(request.getTitle());
-        journal.setMood(request.getMood());
-        journal.setContent(request.getContent());
+        journal.setTitle(blankToNull(request.getTitle()));
+        journal.setMood(zeroToNull(request.getMood()));
+        journal.setContent(blankToNull(request.getContent()));
+        journal.setDeletedAt(AppConstant.JOURNAL_ALIVE);
         try {
             journalMapper.insert(journal);
         } catch (DuplicateKeyException e) {
@@ -109,6 +112,7 @@ public class JournalServiceImpl implements JournalService {
         Journal journal = journalMapper.selectOne(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
                 .eq(Journal::getJournalDate, day)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .last("LIMIT 1"));
         return journal == null ? null : buildDetail(journal);
     }
@@ -123,6 +127,7 @@ public class JournalServiceImpl implements JournalService {
         }
         List<Journal> journals = journalMapper.selectList(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .between(Journal::getJournalDate, from, to)
                 .orderByDesc(Journal::getJournalDate));
         return buildSummaries(journals);
@@ -141,6 +146,7 @@ public class JournalServiceImpl implements JournalService {
         // AI 上下文只读: 近 N 个自然日含正文, journalDate 倒序
         return journalMapper.selectList(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .ge(Journal::getJournalDate, LocalDate.now().minusDays(days - 1L))
                 .orderByDesc(Journal::getJournalDate));
     }
@@ -153,6 +159,7 @@ public class JournalServiceImpl implements JournalService {
         // 周报上下文只读: 落在统计区间内的日记, journalDate 升序（叙事顺序）
         return journalMapper.selectList(new LambdaQueryWrapper<Journal>()
                 .eq(Journal::getUserId, userId)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .between(Journal::getJournalDate, from, to)
                 .orderByAsc(Journal::getJournalDate));
     }
@@ -162,31 +169,80 @@ public class JournalServiceImpl implements JournalService {
     @Override
     public JournalDetailResponse update(String userId, String id, JournalUpdateRequest request) {
         Journal journal = getOwned(userId, id);
+
+        // 用 LambdaUpdateWrapper 而不是 updateById：MyBatis-Plus 的非空更新策略会跳过 null 字段，
+        // 那样「把正文清空」这个正常操作永远写不进库。这里显式 set，null 就是要写的值。
+        LambdaUpdateWrapper<Journal> update = new LambdaUpdateWrapper<Journal>()
+                .eq(Journal::getId, journal.getId())
+                .eq(Journal::getUserId, userId);
+        boolean changed = false;
+
+        if (request.getJournalDate() != null) {
+            LocalDate target = request.getJournalDate();
+            if (target.isAfter(LocalDate.now().plusDays(AppConstant.JOURNAL_FUTURE_TOLERANCE_DAYS))) {
+                throw new BusinessException(ErrorCode.JOURNAL_DATE_INVALID);
+            }
+            update.set(Journal::getJournalDate, target);
+            changed = true;
+        }
         if (request.getTitle() != null) {
-            journal.setTitle(request.getTitle());
+            update.set(Journal::getTitle, blankToNull(request.getTitle()));
+            changed = true;
         }
         if (request.getMood() != null) {
-            journal.setMood(request.getMood());
+            update.set(Journal::getMood, zeroToNull(request.getMood()));
+            changed = true;
         }
         if (request.getContent() != null) {
-            journal.setContent(request.getContent());
+            update.set(Journal::getContent, blankToNull(request.getContent()));
+            changed = true;
         }
-        journalMapper.updateById(journal);
-        return buildDetail(journal);
+        if (!changed) {
+            return buildDetail(journal);
+        }
+        try {
+            journalMapper.update(null, update);
+        } catch (DuplicateKeyException e) {
+            // 改日期撞上了那一天已有的活跃日记
+            throw new BusinessException(ErrorCode.JOURNAL_DUPLICATE);
+        }
+        // 回读：set 过的字段在实体上还是旧值，直接 buildDetail(journal) 会返回修改前的内容
+        return buildDetail(journalMapper.selectById(journal.getId()));
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void delete(String userId, String id) {
         Journal journal = getOwned(userId, id);
-        // 先记下对象键，删行（CASCADE）后 best-effort 清理 MinIO
-        List<String> keys = journalImageMapper.selectList(new LambdaQueryWrapper<JournalImage>()
-                        .eq(JournalImage::getJournalId, id)
-                        .select(JournalImage::getObjectKey))
-                .stream().map(JournalImage::getObjectKey).toList();
-        journalMapper.deleteById(id);
-        keys.forEach(storageService::deleteObjectQuietly);
-        log.info("日记删除成功 user={}, journalId={}", userId, id);
+        // 软删：子表行与 MinIO 对象一律保留，restore 才能原样恢复。
+        // 日记是十年尺度的数据，误删不该不可逆；真要清理另做归档任务。
+        journalMapper.update(null, new LambdaUpdateWrapper<Journal>()
+                .eq(Journal::getId, journal.getId())
+                .eq(Journal::getUserId, userId)
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
+                .set(Journal::getDeletedAt, LocalDateTime.now()));
+        log.info("日记软删除 user={}, journalId={}", userId, id);
+    }
+
+    @Override
+    public JournalDetailResponse restore(String userId, String id) {
+        Journal journal = journalMapper.selectById(id);
+        if (journal == null || !journal.getUserId().equals(userId)) {
+            throw new BusinessException(ErrorCode.JOURNAL_NOT_FOUND);
+        }
+        if (AppConstant.JOURNAL_ALIVE.equals(journal.getDeletedAt())) {
+            return buildDetail(journal); // 本来就是活跃状态，幂等
+        }
+        try {
+            journalMapper.update(null, new LambdaUpdateWrapper<Journal>()
+                    .eq(Journal::getId, journal.getId())
+                    .eq(Journal::getUserId, userId)
+                    .set(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE));
+        } catch (DuplicateKeyException e) {
+            // 那一天之后又另写了一篇活跃日记，恢复会变成一天两篇
+            throw new BusinessException(ErrorCode.JOURNAL_DUPLICATE);
+        }
+        log.info("日记已恢复 user={}, journalId={}", userId, id);
+        return buildDetail(journalMapper.selectById(id));
     }
 
     // ================= 习惯关联 =================
@@ -222,6 +278,8 @@ public class JournalServiceImpl implements JournalService {
         }
         List<Journal> journals = journalMapper.selectList(new LambdaQueryWrapper<Journal>()
                 .in(Journal::getId, journalIds)
+                // journal_habits 的行不随日记软删而消失，这里必须自己滤掉已删的
+                .eq(Journal::getDeletedAt, AppConstant.JOURNAL_ALIVE)
                 .orderByDesc(Journal::getJournalDate));
         return buildSummaries(journals);
     }
@@ -329,10 +387,22 @@ public class JournalServiceImpl implements JournalService {
     @Override
     public Journal getOwned(String userId, String journalId) {
         Journal journal = journalMapper.selectById(journalId);
-        if (journal == null || !journal.getUserId().equals(userId)) {
+        // 软删的日记对外等同不存在（restore 走自己的查询，不经这里）
+        if (journal == null || !journal.getUserId().equals(userId)
+                || !AppConstant.JOURNAL_ALIVE.equals(journal.getDeletedAt())) {
             throw new BusinessException(ErrorCode.JOURNAL_NOT_FOUND);
         }
         return journal;
+    }
+
+    /** 空串/纯空白 → null，让「清空标题/正文」和「不填」在库里是同一种状态 */
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
+    }
+
+    /** 心情 0 = 清除（1-3 才是有效取值，0 只是 DTO 上表达「置空」的哨兵） */
+    private static Integer zeroToNull(Integer mood) {
+        return mood == null || mood == 0 ? null : mood;
     }
 
     /** 关联习惯（校验习惯归属，唯一键防重复） */

@@ -102,6 +102,16 @@ public final class AppConstant {
     public static final int IMAGE_PRESIGN_TTL_SECONDS = 30 * 60;
 
     /**
+     * journals.deleted_at 的「未删除」哨兵值。
+     *
+     * 不能用 NULL：MySQL 唯一索引不对 NULL 去重，若活跃行的 deleted_at 为 NULL，
+     * uk_user_date_alive(user_id, journal_date, deleted_at) 就允许同一天插入任意多行，
+     * 「一天一篇」静默失效 —— 而 create() 是靠 DuplicateKeyException 返回 4002 的。
+     */
+    public static final java.time.LocalDateTime JOURNAL_ALIVE =
+            java.time.LocalDateTime.of(1970, 1, 1, 0, 0);
+
+    /**
      * 日记日期允许的「未来」容差（天）。
      *
      * 服务端按 TZ=Asia/Shanghai 算今天，客户端按设备时区算今天。用户在新西兰（UTC+13）
