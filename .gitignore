@@ -24,6 +24,7 @@ npm-debug.log*
 *.iml
 .vscode/*
 !.vscode/extensions.json
+!.vscode/mcp.json
 .DS_Store
 Thumbs.db
 
@@ -53,3 +54,10 @@ deploy/dist/
 # 前端排查用的临时实验台（Chrome headless 复现页 + harness），不入库
 habitforge-frontend/repro/
 habitforge-frontend/audit-sweep.txt
+
+# DSH 本地插件与本机权限修复产物（本机环境，不入库）
+.dsh-plugins/
+.dsh-acl-recovery/
+
+# 本地协作工具的会话/记忆数据（本机环境，不入库）
+.workbuddy/

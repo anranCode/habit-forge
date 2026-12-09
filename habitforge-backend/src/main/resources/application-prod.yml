@@ -16,22 +16,12 @@ spring:
       database: 0
       # 命令超时必须压到秒级(dev 是 5s, 生产更短)。不配的话 Lettuce 默认 60s:
       # 每个已登录请求进业务前都要过 JWT 过滤器的黑名单校验(RedisUtil.isBlacklisted),
-      # 打卡/日记/上传/AI 还各有一次限流 tryAcquire。Redis 进程挂掉会立即拒绝连接、
+      # 打卡/日记/上传还各有一次限流 tryAcquire。Redis 进程挂掉会立即拒绝连接、
       # fail-open 照常生效; 但 6379 被安全组 DROP/网络悬挂时 TCP 会**悬挂**,
       # 于是每个请求都要先卡满 60s 才抛超时走进 catch 里的 fail-open。
       # 前端 axios 默认只等 15s, 用户看到的是"网络异常"; 而后端 healthcheck 只探
       # 8080 端口、容器仍 healthy, 表现成"站点能打开、点任何按钮都转圈失败"且不指向 Redis。
       timeout: 2s
-  ai:
-    anthropic:
-      # 生产 token 必须经环境变量注入。这里**必须**保留空默认值 `:`——
-      # Boot 3.5 的 PropertySourcesPlaceholdersResolver 是 ignoreUnresolvablePlaceholders=true,
-      # 写成 ${AI_API_KEY}(无默认)时未设置该变量会原样绑成字符串 "${AI_API_KEY}" 这个**非空**值,
-      # 它通不过任何"有没有配"的判断, 只会发一个假的 x-api-key 出去撞 401(表现为 6004)。
-      # 留空默认值后未配置即空串, 由 PlanAiClient 的凭证护栏明确翻译成 6001(AI 服务未启用)。
-      api-key: ${AI_API_KEY:}
-    # 出站 HTTP 超时(connect 5s / read 45s)与 retry.max-attempts 在 application.yml 中统一配置,
-    # prod 继承该基配置(Spring Boot 合并 application.yml + application-prod.yml), 此处无需重复
 
 jwt:
   secret: ${JWT_SECRET}
@@ -47,9 +37,6 @@ minio:
 app:
   cors:
     allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:}
-  ai:
-    # 生产默认开启 AI(可 AI_ENABLED=false 紧急关闭)
-    enabled: ${AI_ENABLED:true}
 
 logging:
   level:

@@ -1,13 +1,11 @@
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 
 export const todayStr = (): string => dayjs().format('YYYY-MM-DD')
 
-export const monthStr = (d?: dayjs.Dayjs): string => (d || dayjs()).format('YYYY-MM')
+export const monthStr = (d?: Dayjs): string => (d || dayjs()).format('YYYY-MM')
 
-export const weekdayCn = (d: dayjs.Dayjs): string => {
-  const names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  return names[d.day()]
-}
+export const weekdayCn = (d: Dayjs): string =>
+  ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.day()]
 
 export function greeting(): string {
   const h = dayjs().hour()
@@ -20,7 +18,13 @@ export function greeting(): string {
   return '夜深了'
 }
 
-/** 后端 ISO 时间 -> 可读 */
 export const fmtDateTime = (s?: string): string => (s ? dayjs(s).format('YYYY-MM-DD HH:mm') : '-')
 
 export const fmtDate = (s?: string): string => (s ? dayjs(s).format('YYYY-MM-DD') : '-')
+
+/** 最近 n 天的日期字符串（含今天，升序） */
+export function recentDates(n: number): string[] {
+  return Array.from({ length: n }, (_, i) =>
+    dayjs().subtract(n - 1 - i, 'day').format('YYYY-MM-DD')
+  )
+}

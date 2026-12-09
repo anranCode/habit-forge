@@ -1,4 +1,4 @@
-import type { Category, FrequencyType } from '@/types/habit'
+import type { Category, FrequencyType, HabitType } from '@/types'
 
 export const categoryLabel: Record<Category, string> = {
   HEALTH: '健康',
@@ -8,27 +8,13 @@ export const categoryLabel: Record<Category, string> = {
   OTHER: '其他'
 }
 
+/** antd Tag 用的分类色（低饱和，避免一屏卡片五个高饱和色相喧宾夺主） */
 export const categoryColor: Record<Category, string> = {
-  HEALTH: '#27ae60',
-  LEARNING: '#3498db',
-  WORK: '#9b59b6',
-  LIFE: '#f39c12',
-  OTHER: '#7f8c8d'
-}
-
-/**
- * 桌面端的分类色：同色相降饱和。
- *
- * 上面那组是移动端的取值，逐像素基线的一部分，不能动。桌面端的极简标准是
- * "橙色唯一主色 + 灰阶为主"，五个饱和色相并排出现在一屏卡片上会喧宾夺主，
- * 所以只在桌面端换成低饱和版本 —— 仍然能区分分类，但不再抢内容。
- */
-export const categoryColorDesktop: Record<Category, string> = {
-  HEALTH: '#5a9e7f',
-  LEARNING: '#6b8db5',
-  WORK: '#8b6fa3',
-  LIFE: '#c9903f',
-  OTHER: '#9ba3a8'
+  HEALTH: 'green',
+  LEARNING: 'blue',
+  WORK: 'purple',
+  LIFE: 'orange',
+  OTHER: 'default'
 }
 
 export const categoryEmoji: Record<Category, string> = {
@@ -39,12 +25,29 @@ export const categoryEmoji: Record<Category, string> = {
   OTHER: '✨'
 }
 
-/** 日记心情: 1好 2一般 3疲惫 */
+export const habitTypeLabel: Record<HabitType, string> = {
+  GOOD: '养成',
+  BAD: '戒断'
+}
+
+/** 日记心情：1 好 / 2 一般 / 3 疲惫 */
 export const moodEmoji = (m?: number | null): string => (m === 1 ? '😊' : m === 2 ? '😐' : m === 3 ? '😫' : '')
 export const moodLabel = (m?: number | null): string => (m === 1 ? '好' : m === 2 ? '一般' : m === 3 ? '疲惫' : '')
 
-/** 心得感受: 1好 2一般 3糟糕 */
+/** 心得感受：1 好 / 2 一般 / 3 糟糕 */
 export const feelingEmoji = (f?: number | null): string => (f === 1 ? '😊' : f === 2 ? '😐' : f === 3 ? '😫' : '')
+
+export const MOOD_OPTIONS = [
+  { value: 1, emoji: '😊', label: '好' },
+  { value: 2, emoji: '😐', label: '一般' },
+  { value: 3, emoji: '😫', label: '疲惫' }
+]
+
+export const FEELING_OPTIONS = [
+  { value: 1, emoji: '😊', label: '不错' },
+  { value: 2, emoji: '😐', label: '一般' },
+  { value: 3, emoji: '😫', label: '糟糕' }
+]
 
 export function frequencyLabel(type: FrequencyType, days?: string, target?: number): string {
   if (type === 'DAILY') return '每天'

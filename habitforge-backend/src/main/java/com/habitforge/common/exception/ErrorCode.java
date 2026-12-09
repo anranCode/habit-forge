@@ -44,55 +44,7 @@ public enum ErrorCode {
 
     // 习惯心得 5xxx
     REFLECTION_NOT_FOUND(5001, "心得不存在"),
-    REFLECTION_DUPLICATE(5002, "这条心得已经记录过啦"),
-
-    // AI 今日安排 6xxx
-    AI_NOT_CONFIGURED(6001, "AI 服务未启用"),
-    AI_GENERATE_LIMITED(6002, "今日生成次数已达上限"),
-    AI_GENERATING(6003, "AI 正在生成中，请稍候"),
-    AI_SERVICE_ERROR(6004, "AI 服务调用失败"),
-    AI_RESPONSE_INVALID(6005, "AI 返回内容无法解析"),
-    AI_FREE_SLOT_REQUIRED(6006, "请先设置今日空闲时段"),
-
-    // 计划域 60xx
-    PLAN_NOT_FOUND(6011, "今日计划不存在"),
-    PLAN_BLOCK_NOT_FOUND(6012, "计划块不存在"),
-    PLAN_BLOCK_STATUS_INVALID(6013, "计划块状态不允许该操作"),
-    FREE_SLOT_INVALID(6014, "空闲时段不合法"),
-
-    // 学习模块 7xxx（其余 7xxx 由 P1 补齐）
-    SUBJECT_NOT_FOUND(7001, "科目不存在"),
-    CHAPTER_NOT_FOUND(7002, "章节不存在"),
-    CHAPTER_PARENT_INVALID(7003, "父章节无效（不能是自己或自己的子孙，会形成环）"),
-
-    // 学习模块 P1 7xxx（闪卡/笔记/题库/错题本）
-    FLASHCARD_NOT_FOUND(7004, "闪卡不存在"),
-    REVIEW_RATING_INVALID(7005, "复习评分无效（1-4）"),
-    NOTE_NOT_FOUND(7006, "笔记不存在"),
-    QUESTION_NOT_FOUND(7007, "题目不存在"),
-    WRONG_NOT_FOUND(7008, "错题记录不存在"),
-
-    // 学习时长 7xxx（P0 计时）
-    STUDY_SESSION_NOT_FOUND(7009, "学习记录不存在"),
-    STUDY_SESSION_RUNNING(7010, "已有正在进行的学习计时，请先结束它"),
-    STUDY_SESSION_NOT_RUNNING(7011, "该学习计时已结束"),
-    STUDY_SESSION_TIME_INVALID(7012, "学习时长或日期不合法"),
-
-    // 复盘/周报 8xxx
-    REVIEW_NOT_FOUND(8001, "复盘记录不存在"),
-    REVIEW_WEEK_LIMITED(8002, "本周报告生成次数已达上限"),
-
-    // 注意力/节制 9xxx（P2 手机节制）
-    FOCUS_VALUE_INVALID(9001, "娱乐时长或次数不合法"),
-    FOCUS_DATE_INVALID(9002, "日期无效（不能是未来的日子）"),
-
-    // 环境设计 90xx
-    ENV_SETTING_NOT_FOUND(9011, "环境设置不存在"),
-    ENV_SETTING_LIMIT_EXCEEDED(9012, "环境设置条数已达上限"),
-
-    // 问责契约 90xx
-    CONTRACT_NOT_FOUND(9021, "契约不存在"),
-    CONTRACT_STATUS_INVALID(9022, "契约状态不合法");
+    REFLECTION_DUPLICATE(5002, "这条心得已经记录过啦");
 
     private final int code;
     private final String message;

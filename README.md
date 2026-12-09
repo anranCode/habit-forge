@@ -4,7 +4,9 @@
 
 > 微小的变化，显著的结果 —— 每天进步 1%，一年后进步 37 倍。
 
-## 功能特性
+## 功能范围
+
+当前版本聚焦**习惯打卡**与**今日记录**两条主线，其余模块（AI 今日安排、每周 AI 复盘、学习中心、注意力管理 / 手机节制 / 环境设计 / 习惯契约）已整体下线。
 
 | 书中概念 | 系统实现 |
 |---------|---------|
@@ -14,22 +16,20 @@
 | 两分钟规则（第三定律） | 每个习惯可设「两分钟微习惯版本」 |
 | 灵活频率 | 每日 / 每周指定几天 / 每周 N 次 |
 | 习惯追踪（第四定律） | 日历热力图、连续链 🔥、积分与等级 |
-| 绝不错过两次（第四定律） | 昨日漏卡的习惯在首页标红提醒 |
+| 绝不错过两次（第四定律） | 昨日漏卡的习惯在首页提醒 |
 | 里程碑奖励 | 连续 7/30/100 天自动解锁成就 + 额外积分 |
-| AI 今日安排 | 空闲时段录入 → AI 生成结构化时间块 → 一键采纳 → 完成并联动打卡 |
-| 每周 AI 复盘 | 客观数据快照（习惯打卡/连续链/日记心情/手机节制）→ AI 输出评分 + 客观评价 + 可执行建议，可编辑 |
-| 手机节制（注意力） | 每日娱乐时长 vs 上限达标（差量 ±10 积分）、「想刷但忍住了」冲动记录与忍住率、近 14 天趋势 |
-| 环境设计清单 | 启用 `environment_settings`：手机放远/卸载 App/灰度模式等可勾选清单，手机节制预设一键导入（幂等） |
-| 坏习惯戒断打卡 | `habit_type=BAD` 打通：打卡语义为「今天忍住了」，链按连续天数计 |
-| 习惯契约 | 启用 `contracts`：问责伙伴 + 违约代价，状态 ACTIVE/COMPLETED/BROKEN |
+| 坏习惯戒断打卡 | `habit_type=BAD`：打卡语义为「今天忍住了」 |
+| 每日记录 | 日记（心情 / 正文 / 图片）+ 关联当日习惯 |
+| 习惯心得 | 完成情况 / 感受 / 难度 / 原因 / 困难 / 收获 / 调整 |
 
 ## 技术栈
 
-- **前端**: Vue 3 + TypeScript + Vite 5 + Vant 4 + Pinia + Vue Router + Axios + Day.js + marked/DOMPurify
+- **前端**: React 19 + TypeScript + Vite 8 + Ant Design 6 + React Router 7 + Axios + Day.js
 - **后端**: Spring Boot 3.5 + Spring Security + JWT (jjwt 0.12) + MyBatis-Plus 3.5.5
-- **AI**: Spring AI 1.1.x（`spring-ai-starter-model-anthropic`）→ Anthropic 兼容端点，默认 DeepSeek `deepseek-v4-flash`
-- **存储**: MySQL 8.0 + Redis 7（打卡限流 + 登出 token 黑名单 + AI 生成限流/锁）+ MinIO（图片）
+- **存储**: MySQL 8.0 + Redis 7（打卡限流 + 登出 token 黑名单）+ MinIO（日记图片）
 - **部署**: Docker Compose（开发：mysql + redis + backend + frontend/nginx；生产见 `deploy/`）
+
+> 前端已于 v2.0 从 Vue 3 + Vant 重写为 React + Ant Design，桌面端优先。
 
 ## 目录结构
 
@@ -39,20 +39,21 @@ habit-forge/
 │   └── src/main/
 │       ├── java/com/habitforge/
 │       │   ├── common/         # Result/异常/Jwt/Redis/频率工具/配置
-│       │   └── modules/        # auth/user/habit/checkin/streak/achievement/journal/reflection/focus/environment/contract/review/ai
+│       │   └── modules/        # auth/user/habit/checkin/streak/achievement/journal/reflection/storage
 │       └── resources/
 │           ├── application*.yml
 │           └── db/
 │               ├── schema.sql              # 全量建库脚本（新库）
 │               └── upgrade_*.sql           # 增量脚本（存量库手工执行，顺序见文件名）
-├── habitforge-frontend/    # Vue 3 前端
+├── habitforge-frontend/    # React 19 + Ant Design 6 前端
 │   └── src/
-│       ├── api/            # axios 封装 + 各模块接口
-│       ├── components/     # HabitCard/HabitForm/CalendarHeatmap/plan/record/...
-│       ├── views/          # auth/home/habits/track/profile/record/plan/focus/report
-│       ├── stores/         # Pinia（持久化登录态）
-│       └── router/         # 路由 + 守卫
-├── deploy/                 # 生产部署包（预构建产物 + 部署专用 compose + 部署说明）
+│       ├── api/            # axios 客户端 + 各模块接口 + 全局提示桥
+│       ├── auth/           # 登录态 Context（token + 用户信息）
+│       ├── components/     # AppLayout / HabitCard / ReflectionModal / MonthHeatmap
+│       ├── pages/          # Login / Register / Home / Habits / Checkins / Journals / Profile
+│       ├── types/          # 与后端对齐的 DTO 类型
+│       └── utils/          # 日期、格式化、token 存储
+├── deploy/                 # 生产部署包（部署专用 compose + nginx + 部署说明）
 │   └── README-部署说明.md   # ← 部署前必读
 └── docker-compose.yml      # 本机开发编排
 ```
@@ -90,8 +91,10 @@ mvn spring-boot:run
 cd habitforge-frontend
 npm install
 npm run dev
-# http://localhost:5173 （/api 已代理到 8080）
+# http://localhost:5173 （/api 已代理到 8080，/images 代理到 MinIO）
 ```
+
+其他脚本：`npm run build`（tsc 类型检查 + 生产构建）、`npm run typecheck`。
 
 ## 核心 API（/api/v1）
 
@@ -101,41 +104,32 @@ npm run dev
 | POST | `/auth/login` | 登录 |
 | POST | `/auth/logout` | 登出（token 进黑名单） |
 | GET | `/auth/me` | 当前用户信息 |
+| PUT | `/user/profile` | 更新身份目标 / 头像 |
 | GET/POST | `/habits` · `/habits/{id}` | 习惯 CRUD |
 | GET | `/habits/today` | 今日待打卡（按频率过滤） |
-| GET | `/habits/stats` | 追踪看板统计 |
+| GET | `/habits/stats` | 统计（累计 / 本月完成率 / 最长连续） |
 | POST | `/checkins` | 打卡（幂等防重、重算链、发积分） |
 | DELETE | `/checkins/{id}` | 撤销打卡 |
 | GET | `/checkins/month?month=2026-08` | 月度打卡日期（热力图） |
+| GET | `/checkins/habit/{habitId}` | 某习惯的打卡历史 |
 | GET | `/streaks/top` | 习惯链排行 |
-| GET/POST | `/journals` · `/journals/{id}` | 日记 CRUD（含图片上传） |
+| GET/POST | `/journals` · `/journals/{id}` | 日记 CRUD（`GET /journals` 需 `date` 或 `from`+`to`） |
+| GET | `/journals/today` | 今日日记（未写时 `data=null`） |
+| POST/DELETE | `/journals/{id}/images` | 日记图片上传 / 删除 |
 | GET/POST | `/reflections` · `/reflections/{id}` | 心得 CRUD（`GET /journal/{id}`、`/habit/{id}` 按来源查） |
-| POST | `/plans/generate` | AI 生成今日安排（同步阻塞，可能数十秒） |
-| GET | `/plans/today` · `/plans/{date}` | 今日/指定日安排（未生成时 `data=null`） |
-| PUT | `/plans/free-slots` | 覆盖式保存当日空闲时段 |
-| POST | `/plans/adopt` · `/plans/blocks/{id}/complete` | 一键采纳 / 完成（可联动打卡） |
-| GET | `/plans/usage` | 今日 AI 生成额度用量 |
-| POST | `/reviews/weekly/generate` | AI 生成/重新生成某周复盘（同步阻塞，可能数十秒） |
-| GET | `/reviews/weekly` · `/weekly/usage` | 某周报告（未生成 data=null） / 本周生成额度 |
-| PUT | `/reviews/weekly/{id}` | 编辑周报（AI 只出初稿，终稿归用户） |
-| GET/PUT | `/focus/today` · `/focus/logs` | 今日注意力状态 / 录入某日娱乐时长（达标变化结算积分） |
-| POST | `/focus/urges` | 记一次「想刷手机」的冲动（忍住与否都记，只记今天） |
-| GET | `/focus/trend?from&to` · `PUT /focus/limit` | 区间趋势（未录入日 minutes 为 null） / 设置每日上限 |
-| GET/POST/PUT/DELETE | `/environment-settings` | 环境设计清单 CRUD（`PATCH /{id}/active` 勾选、`POST /batch` 预设幂等导入） |
-| GET/POST/PUT/DELETE | `/contracts` | 习惯契约 CRUD（`PATCH /{id}/status` 流转 ACTIVE/COMPLETED/BROKEN） |
 
 统一响应格式：`{ code, message, data, timestamp }`，code=200 成功，401 未登录，3001 今日已打卡等业务码见 `ErrorCode.java`。
+
+> 注意：同一天只能有一篇日记（`4002`）。前端在「写今日记录」入口会先查今日是否已有记录，有则直接跳到那篇的编辑页，避免用户填完才被打回。
 
 ## 设计要点
 
 1. **链计算采用全量重算**：单用户数据量小，每次打卡/撤销后从全部打卡记录按频率重算 current/longest，避免增量算法在撤销、漏卡、周频率下的边界 bug（`StreakServiceImpl`）。
 2. **打卡幂等**：`uk_habit_date` 唯一键 + 捕获 `DuplicateKeyException` 返回友好错误。
 3. **打卡事务**：写 checkins、重算 streaks、发积分在同一 `@Transactional`。
-4. **频率模型**：DAILY / WEEKLY_DAYS（如周一三五）/ WEEKLY_COUNT（每周 N 次，链按"周"计）。
+4. **频率模型**：DAILY / WEEKLY_DAYS（如周一三五）/ WEEKLY_COUNT（每周 N 次，链按「周」计）。
 5. **积分体系**：打卡 +10，里程碑 7/30/100 天分别 +50/+200/+500（写入 achievements），每 100 分升 1 级。
-6. **周报的客观数据与 AI 输入同源**：`WeeklyReportContextAssembler` 生成一份快照，既拼进 prompt，也原样存进 `reviews.stats_snapshot`——报告可复现、可审计；prompt 超预算时按「日记正文 → 心得」降档，**数字骨架永不裁**，因为那是 AI 下结论的唯一依据。
-7. **节制达标按差量结算**：娱乐时长「不达标→达标」+10、「达标→不达标」−10（沿打卡撤销范式）；`entertainment_minutes` 允许为 NULL 表示"当日尚未录入"，**点了冲动按钮不会白拿达标分**；改每日上限不追溯调整已结算积分。
-8. **周报统计区间止于今天**：本周未过完时 periodEnd 取当天而非周日，否则未来的空白日会把"日均"摊薄，AI 会据此得出"你本周只打卡了 3 天"的错误结论。
+6. **提示不落到静态方法上**：请求层在模块作用域，拿不到 antd 的 ConfigProvider 上下文，所以 `api/feedback.ts` 暴露一个可注入的提示桥，由根组件的 `ToastBridge` 注入 `App.useApp()` 的实例 —— 这样登录失败这种「布局还没挂载」的场景也能正确弹出错误。
 
 ## 环境变量
 
@@ -150,24 +144,37 @@ npm run dev
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | MinIO 对象存储（日记图片）。⚠️ 改 `MINIO_ENDPOINT` 会同时影响后端上传与前端展示：展示路径由 nginx 的 `location /images/` 反代，**不读这个变量**，两边不一致就是「上传成功、图片裂图」 |
 | `SPRING_DATA_REDIS_PASSWORD` | 仅当 Redis 设了 `requirepass` 时填（默认空=不鉴权）。必须写进 compose 的 `environment` 才进得了容器，写在 `.env` 却不转发会静默无效 |
 | `APP_CORS_ALLOWED_ORIGIN_PATTERNS` | CORS 允许来源（deploy compose 必填） |
-| `AI_API_KEY` | AI 服务密钥（DeepSeek）。只经环境变量注入，**绝不写入代码/配置/提交**。留空 = 生成接口恒返 6001，**不会**影响其它功能也不会报启动错 |
-| `AI_ENABLED` | AI 今日安排总开关（prod 默认 true，设 false 时生成接口返 6001，不影响其他功能） |
-| `AI_BASE_URL` | 选填，Anthropic 兼容端点，默认 `https://api.deepseek.com/anthropic` |
-| `AI_MODEL` | 选填，默认 `deepseek-v4-flash`（换模型只改这一个环境变量） |
 
-关于 `AI_API_KEY` 缺失时的行为：**不会**导致启动失败，也**不会**静默 401。key 为空（或 yml 里写成
-`${AI_API_KEY}` 却未解析）时，生成接口明确返回 **6001「AI 服务未启用」**；key 有值但无效/欠费才返回
-**6004「AI 服务调用失败」**。两者语义不同，排障时先看是哪个码（判定逻辑在 `PlanAiClient#credentialsMissing`）。
-因此 `AI_ENABLED=false` 是一个真正可用的紧急开关：不需要先准备一个 key 就能关掉 AI。
+## AI 辅助开发：antd MCP / CLI
 
-## Roadmap（v1.1+）
+前端重写后接入了 Ant Design 官方工具链，让 AI 在写页面前能查到准确的组件 API，而不是凭记忆猜：
+
+```bash
+npm i -g @ant-design/cli        # 需要 Node >= 20
+
+antd list                       # 全部组件
+antd info Table                 # Props / 默认值 / 引入版本
+antd demo DatePicker basic      # 可运行示例源码
+antd token Button               # Design Token
+antd semantic Card              # classNames / styles 钩子结构
+antd lint ./src                 # 废弃 API 与最佳实践检查
+```
+
+MCP 服务（把上面这些能力暴露给 AI 助手）：
+
+```bash
+antd mcp                        # 启动 stdio 服务
+antd setup --client cursor --mode both   # 或让 CLI 写入 IDE 配置
+```
+
+项目内已配置 `.vscode/mcp.json`；WorkBuddy 侧配置在 `~/.workbuddy/mcp.json`，新增后需在连接器管理页点「信任」才生效。
+
+## Roadmap
 
 - [ ] 补卡保护卡（每月 1 次）
-- [x] 坏习惯戒断模式（habit_type=BAD 已打通到表单与卡片）
-- [x] 环境设计模块（environment_settings + category=PHONE）
-- [x] 习惯契约（contracts 表启用，问责伙伴手填姓名）
-- [x] 每周 AI 复盘（reviews 表 type=WEEKLY；DAILY/MONTHLY/QUARTERLY 待补）
 - [ ] 打卡提醒推送
+- [ ] 记录按月归档与检索
+- [ ] 移动端适配（当前为桌面优先）
 
 ## 📄 License
 

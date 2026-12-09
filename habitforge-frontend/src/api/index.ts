@@ -1,11 +1,128 @@
-export * from './modules/auth'
-export * from './modules/habit'
-export * from './modules/checkin'
-export * from './modules/streak'
-export * from './modules/journal'
-export * from './modules/reflection'
-export * from './modules/plan'
-export * from './modules/review'
-export * from './modules/focus'
-export * from './modules/environment'
-export * from './modules/contract'
+import client from './client'
+import type {
+  CheckinPayload,
+  CheckinRecord,
+  CheckinResponse,
+  Habit,
+  HabitCreatePayload,
+  HabitStats,
+  HabitUpdatePayload,
+  IdentityUpdate,
+  JournalCreatePayload,
+  JournalDetail,
+  JournalImage,
+  JournalSummary,
+  JournalUpdatePayload,
+  LoginRequest,
+  LoginResponse,
+  MonthCheckins,
+  Reflection,
+  ReflectionPayload,
+  ReflectionUpdatePayload,
+  RegisterRequest,
+  StreakTopItem,
+  UserProfile
+} from '@/types'
+
+// ---------- 认证 ----------
+export const apiRegister = (data: RegisterRequest) =>
+  client.post<never, LoginResponse>('/auth/register', data)
+
+export const apiLogin = (data: LoginRequest) => client.post<never, LoginResponse>('/auth/login', data)
+
+export const apiLogout = () => client.post<never, void>('/auth/logout')
+
+export const apiMe = () => client.get<never, UserProfile>('/auth/me')
+
+export const apiUpdateProfile = (data: IdentityUpdate) =>
+  client.put<never, UserProfile>('/user/profile', data)
+
+// ---------- 习惯 ----------
+export const apiListHabits = (activeOnly?: boolean) =>
+  client.get<never, Habit[]>('/habits', { params: { activeOnly } })
+
+export const apiTodayHabits = () => client.get<never, Habit[]>('/habits/today')
+
+export const apiHabitStats = () => client.get<never, HabitStats>('/habits/stats')
+
+export const apiHabitDetail = (id: string) => client.get<never, Habit>(`/habits/${id}`)
+
+export const apiCreateHabit = (data: HabitCreatePayload) =>
+  client.post<never, Habit>('/habits', data)
+
+export const apiUpdateHabit = (id: string, data: HabitUpdatePayload) =>
+  client.put<never, Habit>(`/habits/${id}`, data)
+
+export const apiDeleteHabit = (id: string) => client.delete<never, void>(`/habits/${id}`)
+
+// ---------- 打卡 ----------
+export const apiCheckin = (data: CheckinPayload) =>
+  client.post<never, CheckinResponse>('/checkins', data)
+
+export const apiCheckinsByHabit = (habitId: string) =>
+  client.get<never, CheckinRecord[]>(`/checkins/habit/${habitId}`)
+
+export const apiMonthCheckins = (month?: string) =>
+  client.get<never, MonthCheckins>('/checkins/month', { params: { month } })
+
+export const apiCancelCheckin = (id: string) => client.delete<never, void>(`/checkins/${id}`)
+
+// ---------- 连续天数 ----------
+export const apiTopStreaks = (limit = 10) =>
+  client.get<never, StreakTopItem[]>('/streaks/top', { params: { limit } })
+
+// ---------- 日记 ----------
+export const apiCreateJournal = (data: JournalCreatePayload) =>
+  client.post<never, JournalDetail>('/journals', data)
+
+/** 今日日记，未写时 data 为 null */
+export const apiTodayJournal = () => client.get<never, JournalDetail | null>('/journals/today')
+
+export const apiJournalsByRange = (from: string, to: string) =>
+  client.get<never, JournalSummary[]>('/journals', { params: { from, to } })
+
+export const apiJournalByDate = (date: string) =>
+  client.get<never, JournalSummary[]>('/journals', { params: { date } })
+
+export const apiJournalDetail = (id: string) => client.get<never, JournalDetail>(`/journals/${id}`)
+
+export const apiUpdateJournal = (id: string, data: JournalUpdatePayload) =>
+  client.put<never, JournalDetail>(`/journals/${id}`, data)
+
+export const apiDeleteJournal = (id: string) => client.delete<never, void>(`/journals/${id}`)
+
+export const apiLinkHabit = (journalId: string, habitId: string) =>
+  client.post<never, JournalDetail>(`/journals/${journalId}/habits`, { habitId })
+
+export const apiUnlinkHabit = (journalId: string, habitId: string) =>
+  client.delete<never, void>(`/journals/${journalId}/habits/${habitId}`)
+
+export const apiJournalsByHabit = (habitId: string) =>
+  client.get<never, JournalSummary[]>(`/journals/habit/${habitId}`)
+
+export const apiUploadImage = (journalId: string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return client.post<never, JournalImage>(`/journals/${journalId}/images`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000
+  })
+}
+
+export const apiDeleteImage = (journalId: string, imageId: string) =>
+  client.delete<never, void>(`/journals/${journalId}/images/${imageId}`)
+
+// ---------- 习惯心得 ----------
+export const apiCreateReflection = (data: ReflectionPayload) =>
+  client.post<never, Reflection>('/reflections', data)
+
+export const apiUpdateReflection = (id: string, data: ReflectionUpdatePayload) =>
+  client.put<never, Reflection>(`/reflections/${id}`, data)
+
+export const apiDeleteReflection = (id: string) => client.delete<never, void>(`/reflections/${id}`)
+
+export const apiReflectionsByJournal = (journalId: string) =>
+  client.get<never, Reflection[]>(`/reflections/journal/${journalId}`)
+
+export const apiReflectionsByHabit = (habitId: string) =>
+  client.get<never, Reflection[]>(`/reflections/habit/${habitId}`)

@@ -1,13 +1,14 @@
-const TOKEN_KEY = 'habitforge_token'
+const TOKEN_KEY = 'habitforge-token'
 
-export function getToken(): string {
-  return localStorage.getItem(TOKEN_KEY) || ''
-}
+export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY)
 
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
-}
+export const setToken = (token: string): void => localStorage.setItem(TOKEN_KEY, token)
 
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
+export const clearToken = (): void => localStorage.removeItem(TOKEN_KEY)
+
+/** 图片 objectKey → 走 vite 代理的可访问地址 */
+export const imageUrl = (objectKey: string): string => {
+  if (!objectKey) return ''
+  if (/^https?:\/\//.test(objectKey)) return objectKey
+  return `/images/${objectKey.replace(/^\//, '')}`
 }
