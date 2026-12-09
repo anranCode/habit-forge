@@ -8,10 +8,12 @@ const BUILD_DEFAULT = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1'
 /**
  * APK 里的默认后端地址。
  *
- * 10.0.2.2 是 Android 模拟器访问「宿主机 localhost」的固定地址；真机上这个值不可达，
- * 用户在登录页的「服务器地址」里改成局域网 IP 或公网地址即可，不需要重新打包。
+ * 构建时若 `.env.app` 注入了绝对地址（形如 http://1.2.3.4:8081/api/v1），直接用它，
+ * 装完即可登录，用户不需要再配置；没注入才退回模拟器地址（10.0.2.2 是模拟器访问宿主机的固定地址）。
  */
-const NATIVE_DEFAULT = 'http://10.0.2.2:8080/api/v1'
+const NATIVE_DEFAULT = /^https?:\/\//i.test(BUILD_DEFAULT)
+  ? BUILD_DEFAULT
+  : 'http://10.0.2.2:8080/api/v1'
 
 export const isNative = (): boolean => Capacitor.isNativePlatform()
 

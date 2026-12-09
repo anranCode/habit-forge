@@ -167,7 +167,9 @@ cd android
 **两个必须知道的点**
 
 1. **JDK 21**：Capacitor 8 的 android 模块以 Java 21 编译，本机默认 JDK 17 会报「无效的源发行版：21」。`android/gradle.properties` 里的 `org.gradle.java.home` 已指向本地 JDK 21，换机器时改这一行或删除后改用 `JAVA_HOME`。
-2. **后端地址**：APK 里页面由 `https://localhost` 提供，相对路径 `/api/v1` 打不到后端，必须用绝对地址。默认值是 `http://10.0.2.2:8080/api/v1`（模拟器访问宿主机），真机上在**登录页 →「服务器地址」**里改成 `192.168.x.x:8081` 即可，改完立即生效、无需重新打包。地址存在 localStorage 的 `habitforge.apiBase`。
+2. **后端地址**：APK 里页面由 `https://localhost` 提供，相对路径 `/api/v1` 打不到后端，必须用绝对地址。地址写在 `.env.app` 的 `VITE_API_BASE_URL`（当前 `http://43.167.210.80:8081/api/v1`），打包时直接内置，装完即可登录。换服务器只改这一行再重新构建。运行期仍可在**登录页 →「服务器地址」**覆盖，值存在 localStorage 的 `habitforge.apiBase`。
+
+3. **CORS**：WebView 的页面源是 `https://localhost`，请求后端属跨域。服务器只放行特定来源时，预检会直接 403（实测 `43.167.210.80:8081` 就是 403）。所以 `capacitor.config.ts` 开启了 `plugins.CapacitorHttp.enabled`，由 Capacitor 在网络层用原生连接转发请求，绕开浏览器同源策略。若改为服务端放行，需要把 `https://localhost` 加进 `APP_CORS_ALLOWED_ORIGIN_PATTERNS` 并重启后端。
 
 **明文流量**：内网后端没有 HTTPS，`AndroidManifest.xml` 已加 `android:usesCleartextTraffic="true"`，否则 Android 9+ 会直接拦掉请求。
 
