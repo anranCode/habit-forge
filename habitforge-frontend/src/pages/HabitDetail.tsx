@@ -93,18 +93,18 @@ export default function HabitDetail() {
         <div>
           <h1 className="page-title">{habit.name}</h1>
           <Space size={6} wrap>
-            <Tag color={categoryColor[habit.category]} bordered={false}>
+            <Tag color={categoryColor[habit.category]} variant="filled">
               {categoryLabel[habit.category]}
             </Tag>
-            <Tag bordered={false}>
+            <Tag variant="filled">
               {frequencyLabel(habit.frequencyType, habit.frequencyDays, habit.frequencyTarget)}
             </Tag>
             {habit.habitType === 'BAD' && (
-              <Tag color="volcano" bordered={false}>
+              <Tag color="volcano" variant="filled">
                 戒断
               </Tag>
             )}
-            {!habit.isActive && <Tag bordered={false}>已归档</Tag>}
+            {!habit.isActive && <Tag variant="filled">已归档</Tag>}
           </Space>
         </div>
         <Space>
@@ -133,7 +133,7 @@ export default function HabitDetail() {
         </Col>
         <Col xs={12} md={6}>
           <Card size="small" style={{ height: '100%' }}>
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%' }}>
               <Button
                 type="primary"
                 block
@@ -174,7 +174,7 @@ export default function HabitDetail() {
                 items={checkins.slice(0, 60).map((c) => ({
                   color: c.isCompleted ? 'green' : 'red',
                   children: (
-                    <Space direction="vertical" size={0}>
+                    <Space orientation="vertical" size={0}>
                       <Typography.Text strong>{c.checkDate}</Typography.Text>
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {c.isCompleted ? '已完成' : '未完成'}
@@ -201,9 +201,9 @@ export default function HabitDetail() {
                     style={{ cursor: 'pointer' }}
                     onClick={() => navigate(`/journals/${r.journalId}`)}
                   >
-                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
                       <Space size={6} wrap>
-                        <Tag color={r.result === 1 ? 'success' : 'error'} bordered={false}>
+                        <Tag color={r.result === 1 ? 'success' : 'error'} variant="filled">
                           {r.result === 1 ? '完成' : '未完成'}
                         </Tag>
                         {r.feeling ? <span>{feelingEmoji(r.feeling)}</span> : null}

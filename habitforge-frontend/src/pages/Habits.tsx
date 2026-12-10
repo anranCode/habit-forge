@@ -57,15 +57,15 @@ export default function Habits() {
       title: '习惯',
       dataIndex: 'name',
       render: (_, r) => (
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <Space size={6}>
             <Typography.Text strong>{r.name}</Typography.Text>
             {r.habitType === 'BAD' && (
-              <Tag color="volcano" bordered={false}>
+              <Tag color="volcano" variant="filled">
                 戒断
               </Tag>
             )}
-            {!r.isActive && <Tag bordered={false}>已归档</Tag>}
+            {!r.isActive && <Tag variant="filled">已归档</Tag>}
           </Space>
           {r.identityTag && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -80,7 +80,7 @@ export default function Habits() {
       dataIndex: 'category',
       width: 90,
       render: (c: Habit['category']) => (
-        <Tag color={categoryColor[c]} bordered={false}>
+        <Tag color={categoryColor[c]} variant="filled">
           {categoryLabel[c]}
         </Tag>
       )
@@ -103,7 +103,7 @@ export default function Habits() {
       dataIndex: 'checkedToday',
       width: 80,
       render: (v?: boolean) =>
-        v ? <Tag color="success" bordered={false}>已打卡</Tag> : <Tag bordered={false}>未打卡</Tag>
+        v ? <Tag color="success" variant="filled">已打卡</Tag> : <Tag variant="filled">未打卡</Tag>
     },
     {
       title: '操作',

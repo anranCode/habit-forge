@@ -31,16 +31,16 @@ export default function HabitCard({ habit, checkable, loading, onCheck, onOpen, 
             <Typography.Text strong style={{ fontSize: 15 }}>
               {habit.name}
             </Typography.Text>
-            <Tag color={categoryColor[habit.category]} bordered={false}>
+            <Tag color={categoryColor[habit.category]} variant="filled">
               {categoryLabel[habit.category]}
             </Tag>
             {habit.habitType === 'BAD' && (
-              <Tag color="volcano" bordered={false}>
+              <Tag color="volcano" variant="filled">
                 戒断
               </Tag>
             )}
             {!habit.isActive && (
-              <Tag bordered={false}>已归档</Tag>
+              <Tag variant="filled">已归档</Tag>
             )}
           </Space>
 
@@ -70,7 +70,7 @@ export default function HabitCard({ habit, checkable, loading, onCheck, onOpen, 
             size="large"
             loading={loading}
             disabled={done}
-            icon={done ? <CheckOutlined /> : undefined}
+            icon={<CheckOutlined />}
             onClick={(e) => {
               e.stopPropagation()
               onCheck?.(habit)

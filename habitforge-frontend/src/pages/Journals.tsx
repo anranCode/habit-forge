@@ -109,7 +109,7 @@ export default function Journals() {
                       {j.mood ? <span>{moodEmoji(j.mood)}</span> : null}
                       <Typography.Text strong>{j.title || `${j.journalDate} 的记录`}</Typography.Text>
                       {j.journalDate === dayjs().format('YYYY-MM-DD') && (
-                        <Tag color="orange" bordered={false}>
+                        <Tag color="orange" variant="filled">
                           今天
                         </Tag>
                       )}

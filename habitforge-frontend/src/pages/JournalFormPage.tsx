@@ -146,7 +146,7 @@ export default function JournalFormPage() {
             />
           </Form.Item>
 
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Space orientation="vertical" size={12} style={{ width: '100%' }}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               保存后会自动关联今天已打卡的习惯；图片可以在记录详情页上传。
             </Typography.Text>

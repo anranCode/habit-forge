@@ -90,7 +90,7 @@ export default function Profile() {
             <Divider style={{ marginBlock: 16 }} />
             <Row>
               <Col span={12}>
-                <Statistic title="等级" value={user.level} prefix="Lv." valueStyle={{ fontSize: 20 }} />
+                <Statistic title="等级" value={user.level} prefix="Lv." styles={{ value: { fontSize: 20 } }} />
               </Col>
               <Col span={12}>
                 <Statistic title="积分" value={user.points} />

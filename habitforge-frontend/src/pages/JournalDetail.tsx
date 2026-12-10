@@ -223,7 +223,7 @@ export default function JournalDetail() {
             ) : (
               <Space wrap size={[6, 6]}>
                 {journal.habits.map((h) => (
-                  <Tag key={h.id} color="orange" bordered={false} style={{ cursor: 'pointer' }}>
+                  <Tag key={h.id} color="orange" variant="filled" style={{ cursor: 'pointer' }}>
                     <a onClick={() => navigate(`/habits/${h.id}`)}>{h.name}</a>
                   </Tag>
                 ))}
@@ -279,12 +279,12 @@ export default function JournalDetail() {
                       </Popconfirm>
                     ]}
                   >
-                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
                       <Space size={6} wrap>
                         <Typography.Text strong style={{ fontSize: 13 }}>
                           {r.habitName ?? '习惯'}
                         </Typography.Text>
-                        <Tag color={r.result === 1 ? 'success' : 'error'} bordered={false}>
+                        <Tag color={r.result === 1 ? 'success' : 'error'} variant="filled">
                           {r.result === 1 ? '完成' : '未完成'}
                         </Tag>
                         {r.feeling ? <span>{feelingEmoji(r.feeling)}</span> : null}

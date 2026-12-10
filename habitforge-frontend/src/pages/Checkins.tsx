@@ -138,7 +138,7 @@ export default function Checkins() {
                         <span>
                           {categoryEmoji[item.category] ?? '✨'} {item.name}
                         </span>
-                        <Tag bordered={false} style={{ fontSize: 11 }}>
+                        <Tag variant="filled" style={{ fontSize: 11 }}>
                           {item.frequencyType === 'WEEKLY_COUNT' ? '周链' : '天链'}
                         </Tag>
                       </Space>

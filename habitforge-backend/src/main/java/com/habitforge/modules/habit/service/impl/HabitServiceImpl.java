@@ -286,7 +286,8 @@ public class HabitServiceImpl implements HabitService {
             }
             dto.setMissedYesterday(missed);
 
-            if (h != null && "WEEKLY_COUNT".equals(h.getFrequencyType())) {
+            // 本周已打卡数对所有频率都给出（详情页会展示）；WEEKLY_COUNT 还用它显示「本周 N/M」
+            if (h != null) {
                 dto.setWeekCheckedCount((int) dates.stream()
                         .filter(d -> !d.isBefore(weekStart) && !d.isAfter(today)).count());
             }

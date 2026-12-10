@@ -124,7 +124,7 @@ export default function Home() {
             {dayjs().format('M月D日')} {weekdayCn(dayjs())} · 今天也要为自己投票
           </p>
         </div>
-        <Tag color="orange" bordered={false} style={{ fontSize: 13, padding: '4px 12px' }}>
+        <Tag color="orange" variant="filled" style={{ fontSize: 13, padding: '4px 12px', alignSelf: 'flex-start' }}>
           Lv.{user?.level ?? 1}
         </Tag>
       </div>
@@ -136,7 +136,7 @@ export default function Home() {
               title="今日完成"
               value={doneCount}
               suffix={`/ ${totalCount}`}
-              valueStyle={{ fontSize: 22 }}
+              styles={{ value: { fontSize: 22 } }}
             />
           </Card>
         </Col>
@@ -147,13 +147,13 @@ export default function Home() {
               value={totalStreak}
               suffix="天"
               prefix={<FireOutlined style={{ color: '#ff5722' }} />}
-              valueStyle={{ fontSize: 22 }}
+              styles={{ value: { fontSize: 22 } }}
             />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
           <Card size="small">
-            <Statistic title="累计积分" value={user?.points ?? 0} valueStyle={{ fontSize: 22 }} />
+            <Statistic title="累计积分" value={user?.points ?? 0} styles={{ value: { fontSize: 22 } }} />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
@@ -161,7 +161,7 @@ export default function Home() {
             <Statistic
               title="今日记录"
               value={journal ? '已写' : '未写'}
-              valueStyle={{ fontSize: 22, color: journal ? '#52c41a' : undefined }}
+              styles={{ value: { fontSize: 22, color: journal ? '#52c41a' : undefined } }}
             />
           </Card>
         </Col>
@@ -176,7 +176,7 @@ export default function Home() {
                 {doneCount}/{totalCount} · {progress}%
               </Typography.Text>
             </Space>
-            <Progress percent={progress} showInfo={false} style={{ marginTop: 12 }} />
+            <Progress percent={progress} showInfo={false} strokeColor="#ff7a00" style={{ marginTop: 12 }} />
             {totalCount > 0 && doneCount === totalCount && (
               <Typography.Text type="success" style={{ fontSize: 13 }}>
                 今天全部完成！你正在为想成为的人投票。
@@ -204,7 +204,7 @@ export default function Home() {
               </Empty>
             </Card>
           ) : (
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               {habits.map((h) => {
                 const r = reflectionOf(h.id)
                 const hint = r
@@ -254,7 +254,7 @@ export default function Home() {
             style={{ marginBottom: 16 }}
           >
             {journal ? (
-              <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              <Space orientation="vertical" size={4} style={{ width: '100%' }}>
                 <Space size={6}>
                   {journal.mood ? <span style={{ fontSize: 16 }}>{moodEmoji(journal.mood)}</span> : null}
                   <Typography.Text strong>{journal.title || '今天的记录'}</Typography.Text>

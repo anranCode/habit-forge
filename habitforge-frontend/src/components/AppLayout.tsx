@@ -89,7 +89,7 @@ export default function AppLayout() {
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          width={216}
+          size={216}
           closable={false}
           styles={{ body: { padding: 0 } }}
         >
@@ -125,7 +125,7 @@ export default function AppLayout() {
                 {user ? `${user.username} · Lv.${user.level}` : ''}
               </Typography.Text>
             )}
-            <Tag color="orange" bordered={false}>
+            <Tag color="orange" variant="filled">
               ⭐ {user?.points ?? 0}
             </Tag>
             <Dropdown
