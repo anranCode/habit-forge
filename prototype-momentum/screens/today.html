@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>今日 · HabitForge 势能原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<!-- 非阻塞加载：国内多半连不上，连不上就静默退回系统圆体，不影响任何布局 -->
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../styles/base.css" />
+<style>
+  /* 今日屏自己的东西，不进 base —— 别的屏用不到 */
+
+  .datebar {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 14px;
+  }
+
+  .datebar .d {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .datebar .w {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  .datebar .streak {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .datebar .streak b {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 19px;
+    color: var(--deep);
+    margin-right: 2px;
+  }
+
+  /* 卡片里的「现在做」标 */
+  .habit-name .chip {
+    margin-left: 7px;
+    vertical-align: 2px;
+  }
+
+  /* 漏卡的那张给一句解释 —— 光把圈变红，用户不知道要干嘛 */
+  .miss-note {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: #c9451f;
+    line-height: 1.5;
+  }
+
+  /* 已办整张安静下去，但别淡到看不见链 */
+  .card.is-done .habit-intent {
+    color: var(--ink-faint);
+  }
+
+  /* 手机端左栏是一条横条：环在左，身份在右 —— 身份和等级该是一块，别拆成两行 */
+  .col-id .stack {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .col-id .stack .identity {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .col-id .ring-chart svg {
+    width: 96px;
+    height: 96px;
+  }
+
+  @media (min-width: 1000px) {
+    .col-id .stack {
+      display: block;
+    }
+
+    .col-id .stack .identity {
+      margin-top: 6px;
+    }
+
+    .col-id .ring-chart {
+      margin: 4px auto 2px;
+    }
+
+    .col-id .ring-chart svg {
+      width: 132px;
+      height: 132px;
+    }
+
+    .col-id .energy {
+      margin-top: 14px;
+    }
+  }
+
+  .study-tasks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  /* 待办的事用「该做的事」那个紫，不用珊瑚 —— 珊瑚在图例里专指"快断了"，
+     拿它标"今天到期"会让那个语义失效 */
+  .study-tasks .stat .v {
+    color: var(--spark);
+  }
+
+  .ai-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .ai-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    flex: 1;
+  }
+
+  .ai-head .chip {
+    background: rgba(20, 199, 168, 0.14);
+    color: #0d8a74;
+  }
+
+  .ai-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  /* 环小了一号，中心的字也要跟着收，不然「50%」快贴到环上 */
+  .col-id .ring-center .pct {
+    font-size: 26px;
+  }
+
+  .col-id .ring-center .pct small {
+    font-size: 12px;
+  }
+
+  @media (min-width: 1000px) {
+    .col-id .ring-center .pct {
+      font-size: 34px;
+    }
+
+    .col-id .ring-center .pct small {
+      font-size: 15px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">HabitForge</span>
+  <nav>
+    <a href="today.html" class="on">今日</a>
+    <a href="library.html">库</a>
+    <a href="review.html">回顾</a>
+    <a href="me.html">我</a>
+  </nav>
+  <span class="today">9月27日 星期日</span>
+</header>
+
+<div class="app">
+
+  <!-- ============ 左栏：身份、等级、今日进度 ============ -->
+  <aside class="col-id">
+    <div class="card">
+
+      <div class="stack">
+        <div class="ring-chart">
+          <svg viewBox="0 0 120 120" role="img" aria-label="今日完成进度">
+            <circle class="ring-track" cx="60" cy="60" r="52" />
+            <circle class="ring-fill" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="ring-center">
+            <div class="pct">43<small>%</small></div>
+            <div class="cap">3 / 7 件</div>
+          </div>
+        </div>
+
+        <div class="identity">
+          <span class="avatar">胡</span>
+          <span>
+            <span class="who">小胡</span>
+            <span class="lv">Lv.<b class="num" id="lv">3</b> · 累计积分 <b class="num" id="total-xp">1240</b></span>
+          </span>
+        </div>
+      </div>
+
+      <div class="energy">
+        <div class="energy-head">
+          <span>Lv.<b class="num" id="lv2">3</b> 到 Lv.4</span>
+          <span><b class="num" id="xp">246</b> / 300</span>
+        </div>
+        <div class="energy-bar">
+          <div class="energy-fill" id="energy" style="width: 82%"></div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="k">当前连续</div>
+          <div class="v"><span id="streak">19</span><small>天</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">最长连续</div>
+          <div class="v">21<small>天</small></div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ============ 中栏：打卡核心 ============ -->
+  <main class="col-habits">
+
+    <div class="datebar">
+      <span class="d">今天</span>
+      <span class="w">还有 <b class="num" id="left-count">4</b> 件没做</span>
+      <span class="streak"><b>19</b>天连续中</span>
+    </div>
+
+    <!-- ① 现在该做的那张 —— 全站唯一的阴影在这里 -->
+    <div class="card is-waiting" data-id="reading" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="打卡：早读 30 分钟"></button>
+          <span class="confetti"><i style="--dx:-34px;--dy:-30px;background:#5b4bff"></i><i style="--dx:-46px;--dy:-14px;background:#14c7a8;--rot:140deg"></i><i style="--dx:-22px;--dy:-42px;background:#ffc53d;--rot:60deg"></i><i style="--dx:-52px;--dy:-34px;background:#ff6b4a;--rot:200deg"></i><i style="--dx:-12px;--dy:-30px;background:#5b4bff;--rot:110deg"></i></span>
+          <span class="gain">+10</span>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">早读 30 分钟 <span class="chip chip-now">现在做</span></div>
+          <div class="habit-intent">每天 7:00，在书桌前，继「喝够 8 杯水」之后</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="12">12</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+      <div class="habit-alt">
+        <button class="ghost-btn" type="button">今天做不动？只做两分钟</button>
+      </div>
+      <div class="micro">
+        <div class="lab">两分钟版本</div>
+        打开书，只读第一段。读完就算今天做到了。
+        <div class="ai-actions">
+          <button class="btn btn-sm" type="button" data-micro="5">就做两分钟</button>
+          <button class="btn btn-sm btn-quiet" type="button" data-close>算了，还是做完整版</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 昨天漏了的那张 —— 「绝不错过两次」在界面上的样子 -->
+    <div class="card is-missed" data-id="running" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="打卡：跑步 3 公里"></button>
+          <span class="confetti"><i style="--dx:-34px;--dy:-30px;background:#ff6b4a"></i><i style="--dx:-46px;--dy:-14px;background:#5b4bff;--rot:140deg"></i><i style="--dx:-22px;--dy:-42px;background:#14c7a8;--rot:60deg"></i><i style="--dx:-52px;--dy:-34px;background:#ffc53d;--rot:200deg"></i><i style="--dx:-12px;--dy:-30px;background:#ff6b4a;--rot:110deg"></i></span>
+          <span class="gain">+10</span>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">跑步 3 公里 <span class="chip chip-miss">昨天漏了</span></div>
+          <div class="habit-intent">每周一三五，傍晚，在操场</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="3">3</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+      <p class="miss-note">今天补上，19 天的链就不断。</p>
+    </div>
+
+    <!-- ③ 普通待完成 -->
+    <div class="card" data-id="words" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="打卡：背单词 50 个"></button>
+          <span class="confetti"><i style="--dx:-34px;--dy:-30px;background:#5b4bff"></i><i style="--dx:-46px;--dy:-14px;background:#ffc53d;--rot:140deg"></i><i style="--dx:-22px;--dy:-42px;background:#14c7a8;--rot:60deg"></i><i style="--dx:-52px;--dy:-34px;background:#ff6b4a;--rot:200deg"></i><i style="--dx:-12px;--dy:-30px;background:#5b4bff;--rot:110deg"></i></span>
+          <span class="gain">+10</span>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">背单词 50 个</div>
+          <div class="habit-intent">每天 21:00，在书桌前，继「写完今天的记录」之后</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="7">7</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 每周 N 次 —— 不是每天都出现 -->
+    <div class="card" data-id="swim" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="打卡：游泳"></button>
+          <span class="confetti"><i style="--dx:-34px;--dy:-30px;background:#14c7a8"></i><i style="--dx:-46px;--dy:-14px;background:#5b4bff;--rot:140deg"></i><i style="--dx:-22px;--dy:-42px;background:#ffc53d;--rot:60deg"></i><i style="--dx:-52px;--dy:-34px;background:#ff6b4a;--rot:200deg"></i><i style="--dx:-12px;--dy:-30px;background:#14c7a8;--rot:110deg"></i></span>
+          <span class="gain">+10</span>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">游泳 <span class="chip chip-freq">本周 2 / 3</span></div>
+          <div class="habit-intent">每周 3 次，时间地点不限</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="5">5</span>
+          <span class="u">周</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤⑥ 已完成 -->
+    <div class="card is-done" data-id="water" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="已打卡：喝够 8 杯水" disabled></button>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">喝够 8 杯水</div>
+          <div class="habit-intent">每天，随时</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="21">21</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card is-done" data-id="meditate" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="已打卡：每日冥想" disabled></button>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">每日冥想</div>
+          <div class="habit-intent">每天 22:30，在床上，继「睡前不刷手机」之后</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="3">3</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card is-done" data-id="noscreen" data-points="10">
+      <div class="habit">
+        <div class="ring-wrap">
+          <button class="ring-btn" type="button" aria-label="已打卡：睡前不刷手机" disabled></button>
+        </div>
+        <div class="habit-body">
+          <div class="habit-name">睡前不刷手机</div>
+          <div class="habit-intent">每天 22:00，手机放在客厅</div>
+        </div>
+        <div class="chain">
+          <span class="n" data-chain="9">9</span>
+          <span class="u">天</span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ============ 右栏：学习块 ============ -->
+  <aside class="col-learn">
+
+    <div class="card">
+      <div class="exam">
+        <span class="name">考研初试</span>
+        <span class="date">12月20日</span>
+        <span class="left">还有<b>84</b>天</span>
+      </div>
+
+      <div class="chapter">
+        <div class="row">
+          <span>专业课 · 第 4 章 电路分析</span>
+          <b>60%</b>
+        </div>
+        <div class="bar"><i style="width: 60%"></i></div>
+      </div>
+
+      <div class="study-tasks">
+        <div class="stat">
+          <div class="k">今天到期闪卡</div>
+          <div class="v">23<small>张</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">待重做错题</div>
+          <div class="v">8<small>道</small></div>
+        </div>
+      </div>
+
+      <div class="ai-actions">
+        <button class="btn btn-block" type="button">开始复习</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ai-head">
+        <h3>AI 今天的安排</h3>
+        <span class="chip">可采纳</span>
+      </div>
+      <p class="hint" style="margin: 0 0 6px">按考试倒计时和错题分布排的。</p>
+
+      <div class="slot"><span class="t">08:30</span><span class="what">英语真题 · 阅读两篇</span><span class="dur">90 分</span></div>
+      <div class="slot"><span class="t">14:00</span><span class="what">专业课 · 第 4 章</span><span class="dur">120 分</span></div>
+      <div class="slot"><span class="t">20:30</span><span class="what">错题重做 · 线性代数</span><span class="dur">45 分</span></div>
+
+      <div class="ai-actions">
+        <button class="btn btn-sm btn-block" type="button" id="adopt">一键采纳这 3 段</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stats" style="margin-top: 0">
+        <div class="stat">
+          <div class="k">本周完成率</div>
+          <div class="v">78<small>%</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">本周积分</div>
+          <div class="v">640</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<nav class="tabbar">
+  <a href="today.html" class="on"><span class="dot"></span>今日</a>
+  <a href="library.html"><span class="dot"></span>库</a>
+  <a href="review.html"><span class="dot"></span>回顾</a>
+  <a href="me.html"><span class="dot"></span>我</a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var C = 2 * Math.PI * 52 // 环周长，跟 SVG 里的 r=52 对齐
+
+  // 总数和已完成数直接从 DOM 数出来，不写死 —— 写死的那个和卡片数一旦对不上，
+// 就会出现 117% 的环和「还有 -1 件没做」
+  var cards = document.querySelectorAll('.card[data-id]')
+
+  var state = {
+    done: document.querySelectorAll('.card[data-id].is-done').length,
+    total: cards.length,
+    xp: 246,        // 本级经验
+    need: 300,      // 升到下一级要的
+    totalXp: 1240,
+    streak: 19
+  }
+
+  var ringFill = document.querySelector('.ring-fill')
+  var pctEl = document.querySelector('.ring-center .pct')
+  var capEl = document.querySelector('.ring-center .cap')
+  var energyEl = document.getElementById('energy')
+  var leftEl = document.getElementById('left-count')
+  var toast = document.getElementById('toast')
+  var toastTimer = null
+
+  function ring(pct) {
+    ringFill.style.strokeDashoffset = String(C * (1 - pct / 100))
+  }
+
+  function paint(animateEnergy) {
+    var pct = Math.min(100, Math.round((state.done / state.total) * 100))
+    var ep = Math.min(100, Math.round((state.xp / state.need) * 100))
+
+    ring(pct)
+    pctEl.innerHTML = pct + '<small>%</small>'
+    capEl.textContent = state.done + ' / ' + state.total + ' 件'
+
+    energyEl.style.width = ep + '%'
+    document.getElementById('xp').textContent = state.xp
+    document.getElementById('total-xp').textContent = state.totalXp
+    document.getElementById('streak').textContent = state.streak
+    leftEl.textContent = String(state.total - state.done)
+
+    document.querySelectorAll('.datebar .streak b')[0].textContent = state.streak
+
+    if (animateEnergy) {
+      energyEl.classList.remove('is-advancing')
+      void energyEl.offsetWidth
+      energyEl.classList.add('is-advancing')
+    }
+  }
+
+  function say(msg) {
+    toast.textContent = msg
+    toast.classList.add('is-live')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(function () {
+      toast.classList.remove('is-live')
+    }, 2600)
+  }
+
+  function levelUp() {
+    while (state.xp >= state.need) {
+      state.xp -= state.need
+      state.need = Math.round(state.need * 1.25)
+      document.getElementById('lv').textContent = String(Number(document.getElementById('lv').textContent) + 1)
+      document.getElementById('lv2').textContent = document.getElementById('lv').textContent
+      state.streak += 0
+      say('升级了。Lv.' + document.getElementById('lv').textContent + ' —— 继续。')
+    }
+  }
+
+  // 下一张还在等的卡片接过阴影 —— 阴影和「现在做」标都只能有一处。
+  // 写成幂等的：先全部清掉再重新发一个，免得两边不同步
+  // （之前挂在 is-waiting 上，而刚打卡的那张已经先把 is-waiting 摘了，标就漏在那儿）
+  function shiftWaiting() {
+    document.querySelectorAll('.chip-now').forEach(function (c) { c.remove() })
+    document.querySelectorAll('.card.is-waiting').forEach(function (c) {
+      c.classList.remove('is-waiting')
+    })
+
+    var next = document.querySelector('.card[data-id]:not(.is-done)')
+    if (!next) return
+
+    next.classList.add('is-waiting')
+    var name = next.querySelector('.habit-name')
+    if (!name) return
+
+    var s = document.createElement('span')
+    s.className = 'chip chip-now'
+    s.textContent = '现在做'
+    // 插在别的标前面 —— 一张卡可以既是「现在做」又是「昨天漏了」
+    name.insertBefore(s, name.querySelector('.chip'))
+  }
+
+  function checkIn(card, points) {
+    if (card.classList.contains('is-done') || card.dataset.busy) return
+    card.dataset.busy = '1'
+
+    var btn = card.querySelector('.ring-btn')
+    var confetti = card.querySelector('.confetti')
+    var gain = card.querySelector('.gain')
+
+    // ① 卡片抬起 ② 圆心落定 ③ 碎屑往左上飞 ④ 能量条前进一格
+    card.classList.add('is-checking')
+    btn.classList.add('is-settling')
+    confetti.classList.add('is-live')
+    if (gain) {
+      gain.textContent = '+' + points
+      gain.classList.add('is-live')
+    }
+
+    setTimeout(function () {
+      card.classList.remove('is-checking', 'is-missed', 'is-waiting')
+      card.classList.add('is-done')
+      btn.disabled = true
+      btn.setAttribute('aria-label', '已打卡：' + card.querySelector('.habit-name').firstChild.textContent.trim())
+
+      var chain = card.querySelector('.chain .n')
+      if (chain) chain.textContent = String(Number(chain.dataset.chain || chain.textContent) + 1)
+      if (chain) chain.dataset.chain = chain.textContent
+
+      state.done += 1
+      state.xp += points
+      state.totalXp += points
+      levelUp()
+      paint(true)
+
+      var alt = card.querySelector('.habit-alt')
+      if (alt) alt.remove()
+      var micro = card.querySelector('.micro')
+      if (micro) micro.remove()
+      var note = card.querySelector('.miss-note')
+      if (note) note.remove()
+
+      shiftWaiting()
+      delete card.dataset.busy
+
+      if (points === 5) say('两分钟也算。链没断，+5 分。')
+    }, 400)
+
+    setTimeout(function () {
+      confetti.classList.remove('is-live')
+      btn.classList.remove('is-settling')
+      if (gain) gain.classList.remove('is-live')
+    }, 900)
+  }
+
+  document.querySelectorAll('.card[data-id]').forEach(function (card) {
+    var btn = card.querySelector('.ring-btn')
+    if (btn && !btn.disabled) {
+      btn.addEventListener('click', function () {
+        checkIn(card, Number(card.dataset.points || 10))
+      })
+    }
+  })
+
+  // 「做不动」展开两分钟版本
+  document.querySelectorAll('.ghost-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = b.closest('.card').querySelector('.micro')
+      if (m) m.classList.toggle('is-open')
+    })
+  })
+
+  // 两分钟打卡：+5，链一样接上
+  document.querySelectorAll('[data-micro]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      checkIn(b.closest('.card'), Number(b.dataset.micro))
+    })
+  })
+
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = b.closest('.micro')
+      if (m) m.classList.remove('is-open')
+    })
+  })
+
+  document.getElementById('adopt').addEventListener('click', function () {
+    say('已采纳，3 段安排进了「今天」。')
+  })
+
+  // 初始把环画到 50%，否则会从 0 动画过去
+  paint(false)
+})()
+</script>
+
+</body>
+</html>

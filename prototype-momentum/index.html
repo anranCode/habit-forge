@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HabitForge 原型 · 方案 D 势能</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<style>
+  :root {
+    --bg: #f7f5ff;
+    --surface: #fff;
+    --deep: #4c3d8f;
+    --spark: #5b4bff;
+    --coral: #ff6b4a;
+    --mint: #14c7a8;
+    --sun: #ffc53d;
+    --ink: #2b2456;
+    --ink-soft: #6e6890;
+    --ink-faint: #a8a3c0;
+    --line: #e7e3fa;
+    --num: "Outfit", ui-rounded, "Segoe UI Variable Display", "PingFang SC", system-ui, sans-serif;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    --s: 0.66;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  :focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; border-radius: 8px; }
+
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  /* ---------- 顶栏 ---------- */
+
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 13px 28px;
+    background: rgba(247, 245, 255, 0.93);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .head .brand {
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--deep);
+  }
+
+  .head nav {
+    display: flex;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .head nav a {
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+
+  .head nav a:hover { background: rgba(91, 75, 255, 0.08); color: var(--spark); }
+
+  .modes { margin-left: auto; display: flex; gap: 6px; }
+
+  .modes button {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 6px 13px;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .modes button.on {
+    color: #fff;
+    background: var(--spark);
+    border-color: var(--spark);
+    font-weight: 600;
+  }
+
+  /* ---------- 引言 ---------- */
+
+  .intro { max-width: 760px; padding: 42px 28px 10px; }
+
+  .intro .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--spark);
+    font-weight: 600;
+  }
+
+  .intro h1 {
+    margin: 10px 0 0;
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--deep);
+    line-height: 1.15;
+  }
+
+  .intro .lede {
+    margin: 16px 0 0;
+    font-size: 15px;
+    color: var(--ink-soft);
+    line-height: 1.8;
+  }
+
+  .intro .dir {
+    margin: 24px 0 0;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.85;
+  }
+
+  .intro .dir b { color: var(--ink); font-weight: 600; }
+
+  .intro .dir .row + .row { margin-top: 8px; }
+
+  .intro .cta {
+    margin: 22px 0 0;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .intro .cta a {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: var(--spark);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .intro .cta a.quiet {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--deep);
+  }
+
+  /* ---------- 屏组 ---------- */
+
+  .group { padding: 40px 28px 0; scroll-margin-top: 68px; }
+
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+
+  .group-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--deep);
+  }
+
+  .group-head .route { font-size: 12.5px; color: var(--ink-faint); }
+
+  .group-head .why {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    max-width: 520px;
+    text-align: right;
+    line-height: 1.6;
+  }
+
+  .frames { display: flex; align-items: flex-start; gap: 30px; flex-wrap: wrap; }
+
+  .frame {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    box-shadow: 0 14px 34px -22px rgba(76, 61, 143, 0.4);
+  }
+
+  .frame-mob { width: 390px; height: 844px; border-radius: 26px; }
+  .frame-mob iframe { width: 390px; height: 844px; }
+
+  .frame-desk {
+    width: calc(1280px * var(--s));
+    height: calc(880px * var(--s));
+    border-radius: 14px;
+  }
+
+  .frame-desk iframe {
+    width: 1280px;
+    height: 880px;
+    transform: scale(var(--s));
+    transform-origin: top left;
+  }
+
+  .frame iframe { display: block; border: 0; }
+
+  .frame-label { font-size: 12px; color: var(--ink-faint); padding: 9px 2px 0; }
+
+  body[data-mode="mob"] .frame-desk,
+  body[data-mode="mob"] .frame-desk + .frame-label { display: none; }
+
+  body[data-mode="desk"] .frame-mob,
+  body[data-mode="desk"] .frame-mob + .frame-label { display: none; }
+
+  body[data-mode="desk"] { --s: 1; }
+  body[data-mode="desk"] .frame-desk { height: 880px; }
+
+  .foot {
+    margin-top: 60px;
+    padding: 24px 28px 52px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    line-height: 1.9;
+  }
+
+  .foot code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1px 6px;
+  }
+</style>
+</head>
+<body data-mode="both">
+
+<header class="head">
+  <span class="brand">HabitForge 原型</span>
+  <nav>
+    <a href="#today">今日</a>
+    <a href="#flow">打卡六状态</a>
+    <a href="#library">库</a>
+    <a href="#new">新建习惯</a>
+    <a href="#review">回顾</a>
+    <a href="#me">我</a>
+  </nav>
+  <div class="modes" role="group" aria-label="显示形态">
+    <button data-mode="both" class="on">并排</button>
+    <button data-mode="mob">只看手机</button>
+    <button data-mode="desk">只看桌面</button>
+  </div>
+</header>
+
+<div class="intro">
+  <div class="eyebrow">方案 D · 势能</div>
+  <h1>把「累积」做成<br />看得见的势能</h1>
+  <p class="lede">
+    习惯的难点从来不是"知不知道该做"，而是<b>断了之后回不来</b>。
+    这一套把重点全压在"势"上：已经攒起来的东西看得见，所以舍不得丢；
+    真做不动的那天有台阶下（两分钟）；漏了一天不没收积分，但曲线会平给你看。
+  </p>
+  <div class="dir">
+    <div class="row"><b>记忆点</b>　打卡瞬间卡片微微抬起，圆心落定，几点彩色碎屑往左上飞出，等级能量条前进一格。</div>
+    <div class="row"><b>版式</b>　大进度环 + 等级能量条 + 大圆角卡片列表；52px 的圆圈就是打卡按钮本身。</div>
+    <div class="row"><b>自检</b>　圆角只有三级（卡片 20 / 内层 14 / 胶囊 999）；<b>阴影只留给正在等待打卡的那一张卡片</b>；动效只在打卡确认时出现一次。</div>
+  </div>
+  <div class="cta">
+    <a href="screens/today.html">打开「今日」试试打卡 →</a>
+    <a class="cta quiet" href="screens/flow.html">看打卡的六种状态</a>
+  </div>
+</div>
+
+<section class="group" id="today">
+  <div class="group-head">
+    <h2>今日</h2>
+    <span class="route">原 /home + /plan + /study/review</span>
+    <span class="why">左栏身份与等级，中栏是打卡卡片列表，右栏是学习块（考试倒计时、章节进度、到期闪卡与错题、AI 时间安排）。<b>这一屏可以真点</b> —— 点圆圈试试。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/today.html" title="今日 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/today.html" title="今日 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<section class="group" id="flow">
+  <div class="group-head">
+    <h2>打卡的六种状态</h2>
+    <span class="route">设计规格</span>
+    <span class="why">真正决定一个习惯能不能活下来的，是"做不动的那天"和"漏掉的那天"怎么处理。这两个不是错误分支，是一等公民。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/flow.html" title="打卡六状态 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/flow.html" title="打卡六状态 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<section class="group" id="library">
+  <div class="group-head">
+    <h2>库</h2>
+    <span class="route">原 /habits + /study/*</span>
+    <span class="why">习惯与学习并列的两棵树。学习总览收成顶部一条状态条，科目行带考试日期，题库与错题本在这棵树下。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/library.html" title="库 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/library.html" title="库 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<section class="group" id="new">
+  <div class="group-head">
+    <h2>新建习惯</h2>
+    <span class="route">原 /habits/create</span>
+    <span class="why">这页的全部产出是一句话：<b>每天 7:00，在书桌前，继「喝够 8 杯水」之后，我将早读 30 分钟。</b>选完即时重写，两分钟版本必填。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/habit-new.html" title="新建习惯 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/habit-new.html" title="新建习惯 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<section class="group" id="review">
+  <div class="group-head">
+    <h2>回顾</h2>
+    <span class="route">原 /track + /record 合并</span>
+    <span class="why">主图是累积积分曲线 —— 它永远不会往下掉，但漏卡的日子会平一截。下半是各条链、里程碑和记录时间线。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/review.html" title="回顾 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/review.html" title="回顾 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<section class="group" id="me">
+  <div class="group-head">
+    <h2>我</h2>
+    <span class="route">原 /profile</span>
+    <span class="why">等级与徽章。徽章列表里"十次两分钟"排在第二位 —— 它奖励的不是完成，是在不想做的那天没有断。</span>
+  </div>
+  <div class="frames">
+    <div>
+      <div class="frame frame-mob"><iframe src="screens/me.html" title="我 · 移动端"></iframe></div>
+      <div class="frame-label">手机 390</div>
+    </div>
+    <div>
+      <div class="frame frame-desk"><iframe src="screens/me.html" title="我 · 桌面端"></iframe></div>
+      <div class="frame-label">桌面 1280</div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  这是方向原型，不是可运行代码：没有后端、数据写死。但「今日」和「打卡六状态」两屏的交互是真的 —— 圆圈能点，动效能放。<br />
+  每屏都是独立的响应式 HTML，可以直接单独打开，也可以拖浏览器窗口宽度看断点。断点 <code>1000px</code>，从三栏塌成一栏。<br />
+  数字用 Outfit 几何圆体（Google Fonts 非阻塞加载，连不上就退回系统字体，对齐由 <code>tabular-nums</code> 兜住）。
+</footer>
+
+<script>
+  document.querySelectorAll('.modes button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.body.dataset.mode = b.dataset.mode
+      document.querySelectorAll('.modes button').forEach(function (x) {
+        x.classList.toggle('on', x === b)
+      })
+    })
+  })
+</script>
+
+</body>
+</html>

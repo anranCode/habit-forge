@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>我 · HabitForge 势能原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../styles/base.css" />
+<style>
+  .hero {
+    background: linear-gradient(150deg, #4c3d8f, #5b4bff 60%, #7a5cff);
+    border: 0;
+    color: #fff;
+    padding: 24px;
+  }
+
+  .hero .top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .hero .avatar {
+    width: 58px;
+    height: 58px;
+    font-size: 20px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+  }
+
+  .hero .who {
+    font-size: 19px;
+    font-weight: 600;
+  }
+
+  .hero .lv {
+    font-size: 12.5px;
+    opacity: 0.82;
+    margin-top: 2px;
+  }
+
+  .hero .energy {
+    margin-top: 20px;
+  }
+
+  .hero .energy-head {
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .hero .energy-head b {
+    color: #fff;
+  }
+
+  .hero .energy-bar {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .hero .stats {
+    margin-top: 18px;
+  }
+
+  .hero .stat {
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  .hero .stat .k {
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .hero .stat .v {
+    color: #fff;
+  }
+
+  .hero .stat .v small {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  /* 徽章 */
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  @media (min-width: 640px) {
+    .badges {
+      grid-template-columns: repeat(5, 1fr);
+    }
+  }
+
+  .badge-cell {
+    text-align: center;
+    padding: 14px 6px;
+    border-radius: var(--r-inner);
+    background: var(--bg);
+  }
+
+  .badge-cell .ic {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-pill);
+    margin: 0 auto 8px;
+    display: grid;
+    place-items: center;
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 700;
+    background: var(--line);
+    color: var(--ink-faint);
+  }
+
+  .badge-cell.got .ic {
+    background: var(--sun);
+    color: #6b4c00;
+  }
+
+  .badge-cell .t {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .badge-cell .s {
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-top: 2px;
+  }
+
+  /* 设置行 */
+  .setrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+
+  .setrow:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .setrow .v {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--ink-faint);
+  }
+
+  .setrow .arrow {
+    color: var(--ink-faint);
+    font-size: 15px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">HabitForge</span>
+  <nav>
+    <a href="today.html">今日</a>
+    <a href="library.html">库</a>
+    <a href="review.html">回顾</a>
+    <a href="me.html" class="on">我</a>
+  </nav>
+  <span class="today">Lv.3</span>
+</header>
+
+<div class="app" style="display: block; max-width: 720px">
+
+  <div class="card hero">
+    <div class="top">
+      <span class="avatar">胡</span>
+      <span>
+        <span class="who" style="display: block">小胡</span>
+        <span class="lv">Lv.3 · 已经坚持了 486 次打卡</span>
+      </span>
+    </div>
+
+    <div class="energy">
+      <div class="energy-head">
+        <span>Lv.3 到 Lv.4</span>
+        <span><b class="num">246</b> / 300</span>
+      </div>
+      <div class="energy-bar">
+        <div class="energy-fill" style="width: 82%"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="k">累计积分</div>
+        <div class="v">1,240</div>
+      </div>
+      <div class="stat">
+        <div class="k">当前连续</div>
+        <div class="v">19<small>天</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-head" style="margin-top: 0">
+      <h2>徽章</h2>
+      <span class="hint" style="font-size: 12px">2 / 5</span>
+    </div>
+
+    <div class="badges">
+      <div class="badge-cell got">
+        <div class="ic">7</div>
+        <div class="t">一周不断</div>
+        <div class="s">+50 分</div>
+      </div>
+      <div class="badge-cell got">
+        <div class="ic">10</div>
+        <div class="t">十次两分钟</div>
+        <div class="s">+30 分</div>
+      </div>
+      <div class="badge-cell">
+        <div class="ic">30</div>
+        <div class="t">一个月不断</div>
+        <div class="s">还差 11 天</div>
+      </div>
+      <div class="badge-cell">
+        <div class="ic">100</div>
+        <div class="t">一百天不断</div>
+        <div class="s">还差 81 天</div>
+      </div>
+      <div class="badge-cell">
+        <div class="ic">500</div>
+        <div class="t">五百次打卡</div>
+        <div class="s">还差 14 次</div>
+      </div>
+    </div>
+
+    <p class="hint" style="margin: 14px 0 0">
+      「十次两分钟」这个徽章是故意放在第二位的 —— 它奖励的不是完成，是<b>在不想做的那天没有断</b>。
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="sec-head" style="margin-top: 0"><h2>设置</h2></div>
+
+    <div class="setrow"><span>提醒时间</span><span class="v">每天 7:00 · 21:00</span><span class="arrow">›</span></div>
+    <div class="setrow"><span>考试倒计时</span><span class="v">考研初试 12月20日</span><span class="arrow">›</span></div>
+    <div class="setrow"><span>AI 安排</span><span class="v">已开启</span><span class="arrow">›</span></div>
+    <div class="setrow"><span>数据导出</span><span class="v">CSV</span><span class="arrow">›</span></div>
+    <div class="setrow"><span>退出登录</span></div>
+  </div>
+
+</div>
+
+<nav class="tabbar">
+  <a href="today.html"><span class="dot"></span>今日</a>
+  <a href="library.html"><span class="dot"></span>库</a>
+  <a href="review.html"><span class="dot"></span>回顾</a>
+  <a href="me.html" class="on"><span class="dot"></span>我</a>
+</nav>
+
+</body>
+</html>

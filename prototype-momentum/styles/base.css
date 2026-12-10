@@ -1,0 +1,951 @@
+/* ============================================================
+   HabitForge 原型 · 方案 D 「势能」（游戏化）
+   把"累积"做成看得见的势能：大进度环、等级能量条、打卡时的迸发反馈。
+   ============================================================ */
+
+:root {
+  /* 对比页给出的 7 个色 */
+  --bg: #f7f5ff;        /* 浅紫白 */
+  --surface: #ffffff;
+  --deep: #4c3d8f;      /* 深紫 —— 标题与品牌 */
+  --spark: #5b4bff;     /* 电光紫 —— 主行动 */
+  --coral: #ff6b4a;     /* 珊瑚 —— 漏卡警示 */
+  --mint: #14c7a8;      /* 薄荷 —— 已完成 */
+  --sun: #ffc53d;       /* 暖黄 —— 里程碑与能量 */
+
+  /* 文字层级：从深紫推出，不另引入中性灰，免得整套色偏冷 */
+  --ink: #2b2456;
+  --ink-soft: #6e6890;
+  --ink-faint: #a8a3c0;
+  --line: #e7e3fa;
+
+  /* 圆角只三级（自检里定的）：卡片 20 / 内层 14 / 胶囊 999 */
+  --r-card: 20px;
+  --r-inner: 14px;
+  --r-pill: 999px;
+
+  /* 阴影只留给"正在等待打卡"的那一张卡 —— 这是全站唯一的阴影 */
+  --shadow-wait: 0 12px 28px -10px rgba(91, 75, 255, 0.42);
+  --shadow-float: 0 18px 40px -14px rgba(76, 61, 143, 0.28);
+
+  /* 数字用几何圆体 —— 数字更像"分数"。拿不到就退回系统字体，
+     对齐交给 tabular-nums 兜住。 */
+  --num: "Outfit", ui-rounded, "Segoe UI Variable Display", "PingFang SC", "Microsoft YaHei",
+    system-ui, sans-serif;
+  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 88px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--spark);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* 数字一律走几何圆体 + 表格数字 */
+.num {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- 三栏骨架 ---------- */
+
+.app {
+  padding: 18px 16px 0;
+}
+
+@media (min-width: 1000px) {
+  body {
+    padding-bottom: 0;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr) 312px;
+    gap: 26px;
+    align-items: start;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 30px 28px 60px;
+  }
+}
+
+/* ---------- 卡片 ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 18px;
+}
+
+.card + .card {
+  margin-top: 14px;
+}
+
+/* 等待打卡的那张：全站唯一的阴影在这里 */
+.card.is-waiting {
+  border-color: rgba(91, 75, 255, 0.28);
+  box-shadow: var(--shadow-wait);
+}
+
+.card.is-missed {
+  border-color: rgba(255, 107, 74, 0.42);
+  background: #fff9f7;
+}
+
+/* 阴影轮到一张漏卡的头上时，光也得跟着变珊瑚 ——
+   紫色阴影落在珊瑚边框上，是两种语义在同一张卡上打架 */
+.card.is-missed.is-waiting {
+  box-shadow: 0 12px 28px -10px rgba(255, 107, 74, 0.45);
+}
+
+.card.is-done {
+  background: #fbfaff;
+  border-color: var(--line);
+}
+
+/* 打卡确认瞬间：卡片抬起再落回 —— 整个原型只出现一次的那种动效 */
+.card.is-checking {
+  animation: card-lift 560ms cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+@keyframes card-lift {
+  0% {
+    transform: translateY(0);
+    box-shadow: var(--shadow-wait);
+  }
+  38% {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-float);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 打卡圆圈：52px 的圆圈就是按钮本身 ---------- */
+
+.habit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ring-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ring-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-pill);
+  border: 2.5px solid var(--spark);
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: background 180ms ease, border-color 180ms ease, transform 140ms ease;
+}
+
+.ring-btn::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--spark);
+  opacity: 0.28;
+  transition: all 180ms ease;
+}
+
+.ring-btn:hover {
+  background: rgba(91, 75, 255, 0.08);
+}
+
+.ring-btn:active {
+  transform: scale(0.94);
+}
+
+/* 已完成：薄荷实心 + 白勾 */
+.is-done .ring-btn {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+
+.is-done .ring-btn::after {
+  content: "";
+  width: 18px;
+  height: 10px;
+  background: none;
+  border-left: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  border-radius: 0;
+  opacity: 1;
+  transform: rotate(-45deg) translate(1px, -2px);
+}
+
+/* 昨天漏了：珊瑚。这是「绝不错过两次」在界面上的样子 */
+.is-missed .ring-btn {
+  border-color: var(--coral);
+}
+
+.is-missed .ring-btn::after {
+  background: var(--coral);
+  opacity: 0.45;
+}
+
+/* 打卡落定：圆心缩放一下 */
+.ring-btn.is-settling {
+  animation: ring-settle 520ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+
+@keyframes ring-settle {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---------- 碎屑：往左上飞 ---------- */
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 2px;
+  opacity: 0;
+}
+
+.confetti.is-live i {
+  animation: burst 760ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.6) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot, 90deg));
+  }
+}
+
+/* ---------- 打卡后浮起来的 +N ---------- */
+
+.gain {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  transform: translateX(-50%);
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sun);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.gain.is-live {
+  animation: gain-rise 900ms cubic-bezier(0.2, 0.8, 0.4, 1) forwards;
+}
+
+@keyframes gain-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -6px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30px);
+  }
+}
+
+/* ---------- 轻提示 ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: var(--r-pill);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.toast.is-live {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (min-width: 1000px) {
+  .toast {
+    bottom: 40px;
+  }
+}
+
+/* ---------- 习惯卡的文字部分 ---------- */
+
+.habit-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.habit-name {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.habit-intent {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.is-done .habit-name {
+  color: var(--ink-soft);
+}
+
+.chain {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.chain .n {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--deep);
+}
+
+.chain .u {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  margin-top: 2px;
+}
+
+.is-done .chain .n {
+  color: var(--mint);
+}
+
+.is-missed .chain .n {
+  color: var(--coral);
+}
+
+/* 「做不动？」——与打卡并列，但主次用颜色区分 */
+.habit-alt {
+  margin: 12px 0 0 66px;
+}
+
+.ghost-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  border-bottom: 1px dashed var(--ink-faint);
+  padding-bottom: 1px;
+}
+
+.ghost-btn:hover {
+  color: var(--spark);
+  border-bottom-color: var(--spark);
+}
+
+/* 两分钟版本展开 */
+.micro {
+  display: none;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: rgba(255, 197, 61, 0.12);
+  border: 1px solid rgba(255, 197, 61, 0.5);
+  border-radius: var(--r-inner);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.micro.is-open {
+  display: block;
+}
+
+.micro .lab {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #8a6a10;
+}
+
+/* ---------- 进度环 ---------- */
+
+.ring-chart {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ring-chart svg {
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 11;
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--spark);
+  stroke-width: 11;
+  stroke-linecap: round;
+  /* 必须显式给 dasharray，否则整圈都画出来 —— JS 只改 dashoffset */
+  stroke-dasharray: 326.73;
+  transition: stroke-dashoffset 900ms cubic-bezier(0.3, 1, 0.4, 1);
+}
+
+.ring-center {
+  position: absolute;
+  text-align: center;
+}
+
+.ring-center .pct {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--deep);
+}
+
+.ring-center .pct small {
+  font-size: 15px;
+}
+
+.ring-center .cap {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  margin-top: 3px;
+}
+
+/* ---------- 等级与能量条 ---------- */
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(140deg, var(--spark), var(--deep));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.identity .who {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.identity .lv {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 1px;
+}
+
+.energy {
+  margin-top: 16px;
+}
+
+.energy-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 7px;
+}
+
+.energy-head b {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--deep);
+}
+
+.energy-bar {
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.energy-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--sun), var(--coral));
+  transition: width 700ms cubic-bezier(0.3, 1, 0.4, 1);
+}
+
+/* 能量条前进时闪一下 */
+.energy-fill.is-advancing {
+  animation: energy-flash 700ms ease;
+}
+
+@keyframes energy-flash {
+  0% {
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(1.45);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+/* ---------- 统计小块 ---------- */
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.stat {
+  background: var(--bg);
+  border-radius: var(--r-inner);
+  padding: 11px 12px;
+}
+
+.stat .k {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.stat .v {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+.stat .v small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-faint);
+  margin-left: 2px;
+}
+
+/* ---------- 分区标题 ---------- */
+
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 0 12px;
+}
+
+.sec-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sec-head .more {
+  font-size: 12.5px;
+  color: var(--spark);
+}
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--spark);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  filter: brightness(1.06);
+}
+
+.btn-quiet {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--deep);
+}
+
+.btn-quiet:hover {
+  background: var(--bg);
+  filter: none;
+}
+
+.btn-sm {
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ---------- 学习块 ---------- */
+
+.exam {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.exam .name {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.exam .date {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.exam .left {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.exam .left b {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  color: var(--spark);
+  margin: 0 2px;
+}
+
+.chapter {
+  margin-top: 14px;
+}
+
+.chapter .row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-bottom: 7px;
+}
+
+.chapter .row b {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--deep);
+  font-size: 13px;
+}
+
+.bar {
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--mint);
+}
+
+/* AI 时间块 */
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.slot:last-of-type {
+  border-bottom: 0;
+}
+
+.slot .t {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  width: 42px;
+  flex-shrink: 0;
+}
+
+.slot .what {
+  flex: 1;
+  min-width: 0;
+}
+
+.slot .dur {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+/* ---------- 底部导航 / 桌面图标栏 ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar a {
+  flex: 1;
+  padding: 11px 0 13px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.tabbar a .dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: currentColor;
+  margin: 0 auto 5px;
+  opacity: 0.45;
+}
+
+.tabbar a.on {
+  color: var(--spark);
+  font-weight: 600;
+}
+
+.tabbar a.on .dot {
+  opacity: 1;
+}
+
+/* 桌面用顶栏而不是左侧导航 —— 三栏骨架已经占满横向，再来一条 nav 列就散了 */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 13px 16px;
+  background: rgba(247, 245, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar .brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--deep);
+  letter-spacing: -0.01em;
+}
+
+.topbar nav {
+  display: none;
+  gap: 4px;
+  font-size: 13.5px;
+}
+
+.topbar nav a {
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  color: var(--ink-soft);
+}
+
+.topbar nav a:hover {
+  background: rgba(91, 75, 255, 0.08);
+}
+
+.topbar nav a.on {
+  background: rgba(91, 75, 255, 0.12);
+  color: var(--spark);
+  font-weight: 600;
+}
+
+.topbar .today {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+@media (min-width: 1000px) {
+  .tabbar {
+    display: none;
+  }
+
+  .topbar {
+    padding: 13px 28px;
+  }
+
+  .topbar nav {
+    display: flex;
+  }
+}
+
+/* ---------- 小标 ---------- */
+
+.chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.chip-now {
+  background: rgba(91, 75, 255, 0.12);
+  color: var(--spark);
+}
+
+.chip-miss {
+  background: rgba(255, 107, 74, 0.14);
+  color: #c9451f;
+}
+
+.chip-freq {
+  background: rgba(76, 61, 143, 0.1);
+  color: var(--deep);
+}
+
+.chip-done {
+  background: rgba(20, 199, 168, 0.14);
+  color: #0d8a74;
+}
+
+/* ---------- 杂项 ---------- */
+
+.hint {
+  font-size: 12px;
+  color: var(--ink-faint);
+  line-height: 1.65;
+}
+
+.empty {
+  padding: 30px 4px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

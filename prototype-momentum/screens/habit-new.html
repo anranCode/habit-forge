@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>新建习惯 · HabitForge 势能原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../styles/base.css" />
+<style>
+  .builder {
+    display: grid;
+    gap: 18px;
+  }
+
+  @media (min-width: 1000px) {
+    .builder {
+      grid-template-columns: minmax(0, 1fr) 390px;
+      align-items: start;
+      gap: 26px;
+    }
+
+    .preview {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 84px;
+    }
+
+    .form {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  /* 一句话预览 —— 这页真正的主角 */
+  .preview {
+    background: linear-gradient(150deg, #4c3d8f, #5b4bff 62%, #7a5cff);
+    border: 0;
+    color: #fff;
+    padding: 22px;
+  }
+
+  .preview .lab {
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.72;
+  }
+
+  .preview .sentence {
+    margin: 12px 0 0;
+    font-size: 21px;
+    line-height: 1.62;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
+  .preview .sentence em {
+    font-style: normal;
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    padding: 1px 7px;
+  }
+
+  .preview .why {
+    margin: 16px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 12.5px;
+    line-height: 1.7;
+    opacity: 0.85;
+  }
+
+  .field {
+    margin-bottom: 22px;
+  }
+
+  .field > label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .field .help {
+    font-size: 12px;
+    color: var(--ink-faint);
+    line-height: 1.6;
+    margin: 0 0 10px;
+  }
+
+  .input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-inner);
+    background: var(--surface);
+    font: inherit;
+    color: var(--ink);
+  }
+
+  .input:focus {
+    outline: none;
+    border-color: var(--spark);
+    box-shadow: 0 0 0 3px rgba(91, 75, 255, 0.14);
+  }
+
+  .duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* 可选标签 */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chips button {
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 15px;
+    border-radius: var(--r-pill);
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+
+  .chips button:hover {
+    border-color: rgba(91, 75, 255, 0.45);
+    color: var(--spark);
+  }
+
+  .chips button.on {
+    background: var(--spark);
+    border-color: var(--spark);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .weekdays button {
+    width: 44px;
+    padding: 8px 0;
+    text-align: center;
+  }
+
+  .weekdays button.on {
+    background: var(--deep);
+    border-color: var(--deep);
+  }
+
+  .seg {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .seg button {
+    flex: 1;
+    font: inherit;
+    font-size: 13px;
+    padding: 10px 8px;
+    border-radius: var(--r-inner);
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+
+  .seg button.on {
+    border-color: var(--spark);
+    background: rgba(91, 75, 255, 0.08);
+    color: var(--spark);
+    font-weight: 600;
+  }
+
+  .pane {
+    display: none;
+  }
+
+  .pane.on {
+    display: block;
+  }
+
+  .act {
+    display: flex;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .act .btn {
+    flex: 1;
+  }
+
+  .micro-card {
+    background: rgba(255, 197, 61, 0.1);
+    border: 1px solid rgba(255, 197, 61, 0.5);
+  }
+
+  .micro-card .lab {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #8a6a10;
+  }
+
+  .micro-card p {
+    margin: 7px 0 0;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .micro-card .sug {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  .micro-card .sug b {
+    color: var(--ink);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">HabitForge</span>
+  <nav>
+    <a href="today.html">今日</a>
+    <a href="library.html" class="on">库</a>
+    <a href="review.html">回顾</a>
+    <a href="me.html">我</a>
+  </nav>
+  <span class="today">库 · 习惯 · 新建</span>
+</header>
+
+<div class="app" style="display: block; max-width: 1080px">
+
+  <div class="builder">
+
+    <!-- ---------- 一句话预览 ---------- -->
+    <div class="card preview">
+      <div class="lab">你将要做的是</div>
+      <p class="sentence" id="sentence"></p>
+      <p class="why">
+        这句话就是新建习惯的全部产出。研究表明，把「什么时候、在哪里、接在哪件事后面」写清楚，
+        执行率能翻一倍以上 —— 比写「我要多读书」有用得多。
+      </p>
+    </div>
+
+    <!-- ---------- 表单 ---------- -->
+    <div class="form">
+
+      <div class="card">
+        <div class="field" style="margin-bottom: 18px">
+          <label for="name">要做什么</label>
+          <p class="help">动词开头，越小越好。「读书」不如「读两页」。</p>
+          <div class="duo">
+            <input class="input" id="name" value="早读" />
+            <input class="input" id="goal" value="30 分钟" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom: 0">
+          <label>多频繁</label>
+          <div class="seg" id="freq">
+            <button type="button" data-freq="daily" class="on">每天</button>
+            <button type="button" data-freq="days">每周指定几天</button>
+            <button type="button" data-freq="times">每周 N 次</button>
+          </div>
+
+          <div class="pane on" data-pane="daily">
+            <p class="help" style="margin-bottom: 0">每天都出现。这是最容易形成链的一种。</p>
+          </div>
+
+          <div class="pane" data-pane="days">
+            <div class="chips weekdays" id="weekdays">
+              <button type="button" data-d="一" class="on">一</button>
+              <button type="button" data-d="二">二</button>
+              <button type="button" data-d="三" class="on">三</button>
+              <button type="button" data-d="四">四</button>
+              <button type="button" data-d="五" class="on">五</button>
+              <button type="button" data-d="六">六</button>
+              <button type="button" data-d="日">日</button>
+            </div>
+          </div>
+
+          <div class="pane" data-pane="times">
+            <div class="chips" id="times">
+              <button type="button" data-n="1">1 次</button>
+              <button type="button" data-n="2">2 次</button>
+              <button type="button" data-n="3" class="on">3 次</button>
+              <button type="button" data-n="4">4 次</button>
+              <button type="button" data-n="5">5 次</button>
+            </div>
+            <p class="help" style="margin: 10px 0 0">不锁死哪一天 —— 每周凑够次数就行，链按周算。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="intent-card">
+        <div class="field">
+          <label>什么时候</label>
+          <div class="chips" id="time">
+            <button type="button" data-v="早上 7:00" class="on">早上 7:00</button>
+            <button type="button" data-v="中午 12:30">中午 12:30</button>
+            <button type="button" data-v="傍晚 18:00">傍晚 18:00</button>
+            <button type="button" data-v="睡前 22:30">睡前 22:30</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>在哪里</label>
+          <div class="chips" id="place">
+            <button type="button" data-v="书桌前" class="on">书桌前</button>
+            <button type="button" data-v="操场上">操场上</button>
+            <button type="button" data-v="床上">床上</button>
+            <button type="button" data-v="通勤路上">通勤路上</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom: 0">
+          <label>接在哪件事后面</label>
+          <p class="help">习惯叠加。绑在一件你已经在做的事后面，比靠意志力记得住。</p>
+          <div class="chips" id="anchor">
+            <button type="button" data-v="起床" >起床</button>
+            <button type="button" data-v="喝够 8 杯水" class="on">喝够 8 杯水</button>
+            <button type="button" data-v="午饭">午饭</button>
+            <button type="button" data-v="下班回家">下班回家</button>
+            <button type="button" data-v="睡前不刷手机">睡前不刷手机</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card micro-card">
+        <div class="lab">两分钟版本（必填）</div>
+        <p>打开书，只读第一段。读完就算今天做到了。</p>
+        <div class="sug">建议改成：<b>打开书，只读第一段</b> —— 小到不可能失败，才可能在最糟的那天也做得动。</div>
+      </div>
+
+      <div class="act">
+        <button class="btn btn-quiet" type="button">取消</button>
+        <button class="btn" type="button" id="save">建好了</button>
+      </div>
+
+      <p class="hint" style="margin-top: 14px; text-align: center">
+        建好之后它直接出现在「今天」。不挑图标、不选颜色的那一套省掉了 —— 习惯了自然记得住长什么样。
+      </p>
+
+    </div>
+  </div>
+
+</div>
+
+<nav class="tabbar">
+  <a href="today.html"><span class="dot"></span>今日</a>
+  <a href="library.html" class="on"><span class="dot"></span>库</a>
+  <a href="review.html"><span class="dot"></span>回顾</a>
+  <a href="me.html"><span class="dot"></span>我</a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var pick = {
+    freq: 'daily',
+    time: '早上 7:00',
+    place: '书桌前',
+    anchor: '喝够 8 杯水',
+    days: ['一', '三', '五'],
+    times: '3'
+  }
+
+  var sentenceEl = document.getElementById('sentence')
+  var nameEl = document.getElementById('name')
+  var goalEl = document.getElementById('goal')
+
+  function render() {
+    var what = '<em>' + (nameEl.value.trim() || '这件事') + (goalEl.value.trim() ? ' ' + goalEl.value.trim() : '') + '</em>'
+
+    if (pick.freq === 'daily') {
+      sentenceEl.innerHTML =
+        '每天 ' + pick.time + '，在' + pick.place + '，继「' + pick.anchor + '」之后，我将 ' + what + '。'
+    } else if (pick.freq === 'days') {
+      var ds = pick.days.length ? pick.days.join('、') : '（还没选）'
+      sentenceEl.innerHTML =
+        '每周' + ds + '的 ' + pick.time + '，在' + pick.place + '，我将 ' + what + '。'
+    } else {
+      sentenceEl.innerHTML =
+        '每周 ' + pick.times + ' 次，时间地点不限，我将 ' + what + '。'
+    }
+  }
+
+  function group(id, apply) {
+    var box = document.getElementById(id)
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button')
+      if (!b) return
+      box.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b) })
+      apply(b)
+      render()
+    })
+  }
+
+  group('time', function (b) { pick.time = b.dataset.v })
+  group('place', function (b) { pick.place = b.dataset.v })
+  group('anchor', function (b) { pick.anchor = b.dataset.v })
+
+  // 星期是多选，不是单选
+  document.getElementById('weekdays').addEventListener('click', function (e) {
+    var b = e.target.closest('button')
+    if (!b) return
+    b.classList.toggle('on')
+    pick.days = Array.prototype.map
+      .call(this.querySelectorAll('button.on'), function (x) { return x.dataset.d })
+    render()
+  })
+
+  group('times', function (b) { pick.times = b.dataset.n })
+
+  document.getElementById('freq').addEventListener('click', function (e) {
+    var b = e.target.closest('button')
+    if (!b) return
+    pick.freq = b.dataset.freq
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b) })
+    document.querySelectorAll('.pane').forEach(function (p) {
+      p.classList.toggle('on', p.dataset.pane === pick.freq)
+    })
+    // 每周 N 次 时，时间地点那两块不参与，收起来
+    document.getElementById('intent-card').style.display = pick.freq === 'times' ? 'none' : ''
+    render()
+  })
+
+  nameEl.addEventListener('input', render)
+  goalEl.addEventListener('input', render)
+
+  var toast = document.getElementById('toast')
+  document.getElementById('save').addEventListener('click', function () {
+    toast.textContent = '建好了，已经在「今天」里'
+    toast.classList.add('is-live')
+    setTimeout(function () { toast.classList.remove('is-live') }, 2400)
+  })
+
+  render()
+})()
+</script>
+
+</body>
+</html>

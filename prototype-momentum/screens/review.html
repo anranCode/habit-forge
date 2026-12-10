@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>回顾 · HabitForge 势能原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../styles/base.css" />
+<style>
+  .grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  @media (min-width: 1000px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr) 344px;
+      gap: 20px;
+    }
+
+    .span {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .grid > .card + .card {
+    margin-top: 0;
+  }
+
+  /* 曲线。
+   轴标签用 HTML 排，不放进 SVG —— SVG 里的文字会跟着 viewBox 一起缩，
+   390px 下缩到 0.47 倍，11px 的字出来只有 5px，没法看。
+   放在外面就永远是 11px。 */
+  .chart {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 0 6px;
+    margin-top: 8px;
+  }
+
+  .chart-y {
+    position: relative;
+  }
+
+  .chart-y span {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--ink-faint);
+  }
+
+  /* 百分比是相对容器高度算的，正好对上 SVG 里的 y=24 / 97 / 170（共 200） */
+  .chart-y span:nth-child(1) { top: 12%; }
+  .chart-y span:nth-child(2) { top: 48.5%; }
+  .chart-y span:nth-child(3) { top: 85%; }
+
+  .curve {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  .curve .axis {
+    stroke: var(--line);
+    stroke-width: 1.6;
+  }
+
+  .curve .area {
+    fill: url(#grad);
+  }
+
+  .curve .line {
+    fill: none;
+    stroke: var(--spark);
+    stroke-width: 4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .curve .flat {
+    fill: var(--coral);
+    stroke: #fff;
+    stroke-width: 2.5;
+    r: 8;
+  }
+
+  .curve .dot {
+    fill: var(--spark);
+    stroke: #fff;
+    stroke-width: 3;
+    r: 10;
+  }
+
+  .chart-x {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--ink-faint);
+  }
+
+  @media (min-width: 1000px) {
+    .chart {
+      grid-template-columns: 34px minmax(0, 1fr);
+    }
+
+    /* 桌面端这张卡是整行宽的，SVG 被放大到 ~1.58 倍 ——
+       stroke 和 r 都是用户单位，得按这个倍数往回折算 */
+    .curve .axis { stroke-width: 0.8; }
+    .curve .line { stroke-width: 1.8; }
+    .curve .flat { stroke-width: 1.4; r: 4; }
+    .curve .dot { stroke-width: 1.8; r: 5; }
+  }
+
+  .figs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .figs .stat {
+    margin: 0;
+  }
+
+  .figs .stat .v {
+    font-size: 25px;
+  }
+
+  .note {
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    line-height: 1.65;
+  }
+
+  .note b {
+    color: var(--coral);
+    font-weight: 600;
+  }
+
+  /* 里程碑 */
+  .mile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .mile:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .mile .badge {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--r-pill);
+    display: grid;
+    place-items: center;
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: var(--line);
+    color: var(--ink-faint);
+  }
+
+  .mile.got .badge {
+    background: var(--sun);
+    color: #6b4c00;
+  }
+
+  .mile .body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mile .t {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .mile .s {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 1px;
+  }
+
+  .mile .r {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  /* 各习惯 */
+  .hb {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hb:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .hb .top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+  }
+
+  .hb .nm {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .hb .rt {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--deep);
+  }
+
+  .hb .sub {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    margin-top: 6px;
+  }
+
+  /* 时间线 */
+  .entry {
+    display: block;
+    position: relative;
+    padding: 0 0 20px 22px;
+    border-left: 1px solid var(--line);
+    margin-left: 4px;
+  }
+
+  .entry:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+  }
+
+  .entry::before {
+    content: "";
+    position: absolute;
+    left: -4.5px;
+    top: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--spark);
+  }
+
+  .entry.is-study::before {
+    background: var(--mint);
+  }
+
+  .entry .d {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+  }
+
+  .entry h3 {
+    margin: 3px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .entry p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.65;
+  }
+
+  .entry .tag {
+    display: inline-block;
+    margin-top: 7px;
+    font-size: 11.5px;
+    color: var(--deep);
+    background: rgba(76, 61, 143, 0.08);
+    border-radius: var(--r-pill);
+    padding: 2px 10px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">HabitForge</span>
+  <nav>
+    <a href="today.html">今日</a>
+    <a href="library.html">库</a>
+    <a href="review.html" class="on">回顾</a>
+    <a href="me.html">我</a>
+  </nav>
+  <span class="today">最近 30 天</span>
+</header>
+
+<div class="app" style="display: block; max-width: 1080px">
+
+  <div class="grid">
+
+    <!-- ---------- 累积积分曲线 ---------- -->
+    <div class="card span">
+      <div class="figs">
+        <div class="stat">
+          <div class="k">累计积分</div>
+          <div class="v">1,240</div>
+        </div>
+        <div class="stat">
+          <div class="k">当前连续</div>
+          <div class="v">19<small>天</small></div>
+        </div>
+        <div class="stat">
+          <div class="k">本月打卡</div>
+          <div class="v">126<small>次</small></div>
+        </div>
+      </div>
+
+      <div class="chart">
+        <div class="chart-y" aria-hidden="true">
+          <span>640</span>
+          <span>320</span>
+          <span>0</span>
+        </div>
+
+        <svg class="curve" viewBox="0 0 600 200" role="img"
+             aria-label="最近 30 天的累积积分曲线，整体只涨不跌，中间有两天持平">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5b4bff" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#5b4bff" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
+          <line class="axis" x1="20" y1="170" x2="580" y2="170" />
+          <line class="axis" x1="20" y1="97" x2="580" y2="97" stroke-dasharray="3 5" />
+          <line class="axis" x1="20" y1="24" x2="580" y2="24" stroke-dasharray="3 5" />
+
+          <polygon class="area" points="20,170 20,165 39.3,159 58.6,154.7 77.9,148.3 97.2,148.3
+            116.6,143.3 135.9,137.4 155.2,131 174.5,126.7 193.8,121.6 213.1,115.7 232.4,113
+            251.7,108 271,101.3 290.3,95.6 309.7,95.6 329,91.3 348.3,86.3 367.6,80.3
+            386.9,74 406.2,70.3 425.5,65.3 444.8,59.3 464.1,53 483.4,48.6 502.8,43.6
+            522.1,37.7 541.4,34.9 560.7,29.7 580,24 580,170" />
+
+          <polyline class="line" points="20,165 39.3,159 58.6,154.7 77.9,148.3 97.2,148.3
+            116.6,143.3 135.9,137.4 155.2,131 174.5,126.7 193.8,121.6 213.1,115.7 232.4,113
+            251.7,108 271,101.3 290.3,95.6 309.7,95.6 329,91.3 348.3,86.3 367.6,80.3
+            386.9,74 406.2,70.3 425.5,65.3 444.8,59.3 464.1,53 483.4,48.6 502.8,43.6
+            522.1,37.7 541.4,34.9 560.7,29.7 580,24" />
+
+          <!-- 持平的那两天 = 漏卡的日子。r 由 CSS 按断点给，属性值只是兜底 -->
+          <circle class="flat" cx="97.2" cy="148.3" r="5" />
+          <circle class="flat" cx="309.7" cy="95.6" r="5" />
+
+          <circle class="dot" cx="580" cy="24" r="6" />
+        </svg>
+
+        <div></div>
+        <div class="chart-x"><span>30 天前</span><span>今天</span></div>
+      </div>
+
+      <p class="note">
+        这条线是累积积分，所以<b>它永远不会往下掉</b> —— 断了一天，攒下的分也不会没收。
+        但你仍然看得见那两天：曲线<b>平了一截</b>，就是漏卡的日子。已经攒起来的，谁也别想拿走；
+        要不要接着往上走，只看今天。
+      </p>
+    </div>
+
+    <!-- ---------- 各习惯 ---------- -->
+    <div class="card">
+      <div class="sec-head" style="margin-top: 0">
+        <h2>各条链</h2>
+        <span class="hint" style="font-size: 12px">本月 30 天</span>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">喝够 8 杯水</span><span class="rt">30 / 30</span></div>
+        <div class="bar"><i style="width: 100%"></i></div>
+        <div class="sub">连续 21 天，本月全勤</div>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">早读 30 分钟</span><span class="rt">26 / 30</span></div>
+        <div class="bar"><i style="width: 87%"></i></div>
+        <div class="sub">连续 12 天</div>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">背单词 50 个</span><span class="rt">23 / 30</span></div>
+        <div class="bar"><i style="width: 77%"></i></div>
+        <div class="sub">连续 7 天</div>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">跑步 3 公里</span><span class="rt">11 / 13</span></div>
+        <div class="bar"><i style="width: 85%; background: var(--coral)"></i></div>
+        <div class="sub" style="color: #c9451f">昨天漏了</div>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">睡前不刷手机</span><span class="rt">19 / 30</span></div>
+        <div class="bar"><i style="width: 63%"></i></div>
+        <div class="sub">连续 9 天</div>
+      </div>
+
+      <div class="hb">
+        <div class="top"><span class="nm">游泳</span><span class="rt">2 / 3</span></div>
+        <div class="bar"><i style="width: 67%"></i></div>
+        <div class="sub">本周 · 按周算，还没满</div>
+      </div>
+    </div>
+
+    <!-- ---------- 里程碑 ---------- -->
+    <div>
+      <div class="card">
+        <div class="sec-head" style="margin-top: 0">
+          <h2>里程碑</h2>
+        </div>
+
+        <div class="mile got">
+          <span class="badge">7</span>
+          <span class="body">
+            <span class="t">一周不断</span>
+            <span class="s">积分 +50</span>
+          </span>
+          <span class="r">已达成</span>
+        </div>
+
+        <div class="mile">
+          <span class="badge">30</span>
+          <span class="body">
+            <span class="t">一个月不断</span>
+            <span class="s">积分 +200</span>
+          </span>
+          <span class="r">还差 11 天</span>
+        </div>
+
+        <div class="mile">
+          <span class="badge">100</span>
+          <span class="body">
+            <span class="t">一百天不断</span>
+            <span class="s">积分 +500</span>
+          </span>
+          <span class="r">还差 81 天</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head" style="margin-top: 0">
+          <h2>记录</h2>
+          <a class="more" href="#">写今天的</a>
+        </div>
+
+        <div class="entry is-study">
+          <div class="d">9月26日 星期六</div>
+          <h3>专业课第 4 章终于通了</h3>
+          <p>电路分析这块反复错，今天把例题全推了一遍。用时比计划多了 40 分钟，但值得。</p>
+          <span class="tag">专业课 · 15 道</span>
+        </div>
+
+        <div class="entry">
+          <div class="d">9月24日 星期四</div>
+          <h3>早读断了</h3>
+          <p>起晚了。明天的两分钟版本先顶上，别让它连着断两次。</p>
+        </div>
+
+        <div class="entry is-study">
+          <div class="d">9月23日 星期三</div>
+          <h3>英语闪卡清完了</h3>
+          <p>第 7 单元新学 12 张，到期复习 30 张全过。阅读正确率到 4/5。</p>
+          <span class="tag">英语 · 闪卡 42 张</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<nav class="tabbar">
+  <a href="today.html"><span class="dot"></span>今日</a>
+  <a href="library.html"><span class="dot"></span>库</a>
+  <a href="review.html" class="on"><span class="dot"></span>回顾</a>
+  <a href="me.html"><span class="dot"></span>我</a>
+</nav>
+
+</body>
+</html>

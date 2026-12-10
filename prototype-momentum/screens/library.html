@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>库 · HabitForge 势能原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" media="print" onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../styles/base.css" />
+<style>
+  .wrap2 {
+    display: grid;
+    gap: 16px;
+  }
+
+  @media (min-width: 1000px) {
+    .wrap2 {
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+  }
+
+  .wrap2 > .card + .card {
+    margin-top: 0;
+  }
+
+  /* 列表行 */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .row .ico {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--r-pill);
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  .row .body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row .nm {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .row .sub {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 2px;
+    line-height: 1.5;
+  }
+
+  .row .r {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .row .r .n {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--deep);
+    line-height: 1.1;
+  }
+
+  .row .r .u {
+    font-size: 11px;
+    color: var(--ink-faint);
+  }
+
+  .row.is-alert .r .n {
+    color: var(--coral);
+  }
+
+  /* 学习状态条 */
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(140deg, #4c3d8f, #5b4bff);
+    border: 0;
+    color: #fff;
+  }
+
+  .status-strip .big {
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 27px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .status-strip .txt {
+    font-size: 12.5px;
+    opacity: 0.85;
+    line-height: 1.5;
+  }
+
+  .status-strip .btn {
+    margin-left: auto;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .status-strip .btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+    filter: none;
+  }
+
+  .subjects .row .ico {
+    background: rgba(91, 75, 255, 0.1);
+    color: var(--spark);
+    font-family: var(--num);
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">HabitForge</span>
+  <nav>
+    <a href="today.html">今日</a>
+    <a href="library.html" class="on">库</a>
+    <a href="review.html">回顾</a>
+    <a href="me.html">我</a>
+  </nav>
+  <span class="today">习惯与学习</span>
+</header>
+
+<div class="app" style="display: block; max-width: 1000px">
+
+  <div class="wrap2">
+
+    <!-- ---------- 学习 ---------- -->
+    <div>
+      <div class="card status-strip">
+        <span>
+          <span class="big">23</span>
+          <span class="txt" style="display: block">张卡今天到期</span>
+        </span>
+        <span class="txt">错题本还有 <b class="num">8</b> 道待重做<br />专业课第 4 章进度 60%</span>
+        <a class="btn btn-sm" href="today.html">开始复习</a>
+      </div>
+
+      <div class="card subjects">
+        <div class="sec-head" style="margin-top: 0">
+          <h2>科目</h2>
+          <span class="hint" style="font-size: 12px">3 门</span>
+        </div>
+
+        <div class="row">
+          <span class="ico">英</span>
+          <span class="body">
+            <span class="nm">英语</span>
+            <span class="sub" style="display: block">闪卡 320 张 · 今天到期 12 张<br />考试 12月20日</span>
+          </span>
+          <span class="r"><span class="n">4/5</span><span class="u" style="display: block">阅读正确率</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">线</span>
+          <span class="body">
+            <span class="nm">线性代数</span>
+            <span class="sub" style="display: block">闪卡 180 张 · 错题 5 道<br />考试 12月20日</span>
+          </span>
+          <span class="r"><span class="n">78%</span><span class="u" style="display: block">章节完成</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">专</span>
+          <span class="body">
+            <span class="nm">专业课</span>
+            <span class="sub" style="display: block">闪卡 240 张 · 错题 3 道<br />考试 12月20日</span>
+          </span>
+          <span class="r"><span class="n">60%</span><span class="u" style="display: block">第 4 章</span></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head" style="margin-top: 0"><h2>资料</h2></div>
+
+        <div class="row">
+          <span class="ico">题</span>
+          <span class="body"><span class="nm">题库</span><span class="sub" style="display: block">按科目和章节筛，做错的自动进错题本</span></span>
+          <span class="r"><span class="n">240</span><span class="u" style="display: block">道</span></span>
+        </div>
+
+        <div class="row is-alert">
+          <span class="ico">错</span>
+          <span class="body"><span class="nm">错题本</span><span class="sub" style="display: block">按遗忘曲线排，今天该重做 8 道</span></span>
+          <span class="r"><span class="n">8</span><span class="u" style="display: block">道</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">记</span>
+          <span class="body"><span class="nm">全部笔记</span><span class="sub" style="display: block">12 篇，最近更新 9月26日</span></span>
+          <span class="r"><span class="n">12</span><span class="u" style="display: block">篇</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 习惯 ---------- -->
+    <div>
+      <div class="card">
+        <div class="sec-head" style="margin-top: 0">
+          <h2>习惯</h2>
+          <a class="more" href="habit-new.html">新建</a>
+        </div>
+
+        <div class="row">
+          <span class="ico">水</span>
+          <span class="body"><span class="nm">喝够 8 杯水</span><span class="sub" style="display: block">每天，随时</span></span>
+          <span class="r"><span class="n">21</span><span class="u" style="display: block">天</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">读</span>
+          <span class="body"><span class="nm">早读 30 分钟</span><span class="sub" style="display: block">每天 7:00 · 继「喝够 8 杯水」之后</span></span>
+          <span class="r"><span class="n">12</span><span class="u" style="display: block">天</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">词</span>
+          <span class="body"><span class="nm">背单词 50 个</span><span class="sub" style="display: block">每天 21:00</span></span>
+          <span class="r"><span class="n">7</span><span class="u" style="display: block">天</span></span>
+        </div>
+
+        <div class="row is-alert">
+          <span class="ico">跑</span>
+          <span class="body"><span class="nm">跑步 3 公里</span><span class="sub" style="display: block">每周一三五 · 昨天漏了</span></span>
+          <span class="r"><span class="n">3</span><span class="u" style="display: block">天</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">眠</span>
+          <span class="body"><span class="nm">睡前不刷手机</span><span class="sub" style="display: block">每天 22:00</span></span>
+          <span class="r"><span class="n">9</span><span class="u" style="display: block">天</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">泳</span>
+          <span class="body"><span class="nm">游泳</span><span class="sub" style="display: block">每周 3 次 · 本周 2/3</span></span>
+          <span class="r"><span class="n">5</span><span class="u" style="display: block">周</span></span>
+        </div>
+
+        <div class="row">
+          <span class="ico">冥</span>
+          <span class="body"><span class="nm">每日冥想</span><span class="sub" style="display: block">每天 22:30</span></span>
+          <span class="r"><span class="n">3</span><span class="u" style="display: block">天</span></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="hint" style="margin: 0">
+          习惯按你自己排的顺序显示，不按连续天数排 —— 否则天天都是同一批排在最前面，
+          下面那几个永远轮不到。
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<nav class="tabbar">
+  <a href="today.html"><span class="dot"></span>今日</a>
+  <a href="library.html" class="on"><span class="dot"></span>库</a>
+  <a href="review.html"><span class="dot"></span>回顾</a>
+  <a href="me.html"><span class="dot"></span>我</a>
+</nav>
+
+</body>
+</html>
