@@ -1,9 +1,14 @@
 package com.habitforge.modules.habit.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.List;
 
 @Data
 public class HabitCreateDTO {
@@ -45,4 +50,20 @@ public class HabitCreateDTO {
 
     @Size(max = 100, message = "习惯叠加描述最长 100 字")
     private String stackAfter;
+
+    /**
+     * 完成版本/子任务（可选，最多 8 个）。
+     * 有版本的习惯打卡时必须选择一个版本，任一版本均计为有效打卡并记录实际完成版本。
+     */
+    @Valid
+    @Size(max = 8, message = "最多设置 8 个完成版本")
+    private List<HabitVariantDTO> variants;
+
+    /** 是否开启番茄计时器（仅 LEARNING 分类可开启） */
+    private Boolean pomodoroEnabled;
+
+    /** 番茄默认时长（分钟），缺省 25 */
+    @Min(value = 1, message = "番茄时长至少 1 分钟")
+    @Max(value = 180, message = "番茄时长最长 180 分钟")
+    private Integer pomodoroMinutes;
 }

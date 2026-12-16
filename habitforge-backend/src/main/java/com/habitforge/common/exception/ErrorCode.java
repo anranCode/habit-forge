@@ -27,11 +27,22 @@ public enum ErrorCode {
     // 习惯 2xxx
     HABIT_NOT_FOUND(2001, "习惯不存在"),
     HABIT_ARCHIVED(2002, "习惯已归档，无法操作"),
+    HABIT_VARIANT_NOT_FOUND(2003, "完成版本不存在"),
+    HABIT_VARIANT_REQUIRED(2004, "请选择要完成的版本"),
+    HABIT_TYPE_IMMUTABLE(2005, "习惯类型创建后不可修改"),
 
     // 打卡 3xxx
     CHECKIN_DUPLICATE(3001, "该习惯今天已经打过卡啦"),
     CHECKIN_NOT_FOUND(3002, "打卡记录不存在"),
     CHECKIN_DATE_INVALID(3003, "打卡日期无效（不能是未来的日子）"),
+    BAD_HABIT_REQUIRED(3004, "仅戒断类习惯支持每日出现记录"),
+    BAD_HABIT_TIMES_INVALID(3005, "发生时间格式不正确或数量超过出现次数"),
+
+    // 番茄计时 6xxx
+    POMODORO_NOT_ENABLED(6001, "该习惯未开启番茄计时器"),
+    POMODORO_SESSION_NOT_FOUND(6002, "番茄计时记录不存在"),
+    POMODORO_NOT_FINISHED(6003, "番茄计时尚未结束"),
+    POMODORO_NOT_RUNNING(6004, "番茄计时已结束或已放弃"),
 
     // 日记 4xxx
     JOURNAL_NOT_FOUND(4001, "日记不存在"),

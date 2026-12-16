@@ -18,7 +18,10 @@
 | 习惯追踪（第四定律） | 日历热力图、连续链 🔥、积分与等级 |
 | 绝不错过两次（第四定律） | 昨日漏卡的习惯在首页提醒 |
 | 里程碑奖励 | 连续 7/30/100 天自动解锁成就 + 额外积分 |
-| 坏习惯戒断打卡 | `habit_type=BAD`：打卡语义为「今天忍住了」 |
+| 好习惯 / 戒断分开创建 | 新建先选类型再进专属表单（`/habits/new?type=GOOD|BAD`）；戒断模式聚焦高发时段 / 高发场景 / 替代行动，类型创建后不可互转 |
+| 戒断每日记录与趋势 | `habit_type=BAD` 每日记录出现次数 + 发生时间（HH:mm）+ 备注；0 次=忍住了自动计入连续链，>0 次撤销当日打卡；详情页移动端趋势图 + 高发时段分布 |
+| 习惯完成版本 / 子任务 | `habit_variants`：如腹肌训练拆成「完整训练 / 两分钟简化训练」，当天完成任一版本均计有效打卡，并记录实际版本（`checkins.variant_id` + `variant_name` 快照） |
+| 番茄计时器 | 学习类（`LEARNING`）习惯可开启，默认 25 分钟；服务端保存会话，前端倒计时，到点校验后计入该习惯已完成番茄数（今日 / 累计 / 分钟） |
 | 每日记录 | 日记（心情 / 正文 / 图片）+ 关联当日习惯 |
 | 习惯心得 | 完成情况 / 感受 / 难度 / 原因 / 困难 / 收获 / 调整 |
 
@@ -69,6 +72,8 @@ docker compose up -d --build
 
 首次启动 MySQL 会自动执行 `schema.sql` 建表。
 
+> 存量库升级：按文件名顺序手工执行 `habitforge-backend/src/main/resources/db/upgrade_*.sql`。本次习惯增强对应 `upgrade_2026-16_habit_enhance.sql`（幂等，可重复执行）。
+
 ### 方式二：本地开发
 
 **1. 准备 MySQL 8 与 Redis**（或直接用已有实例），导入建表脚本：
@@ -105,10 +110,12 @@ npm run dev
 | POST | `/auth/logout` | 登出（token 进黑名单） |
 | GET | `/auth/me` | 当前用户信息 |
 | PUT | `/user/profile` | 更新身份目标 / 头像 |
-| GET/POST | `/habits` · `/habits/{id}` | 习惯 CRUD |
-| GET | `/habits/today` | 今日待打卡（按频率过滤） |
+| GET/POST | `/habits` · `/habits/{id}` | 习惯 CRUD；创建/更新支持 `variants`（完成版本，最多 8 个）、`pomodoroEnabled`、`pomodoroMinutes`（默认 25） |
+| GET | `/habits/today` | 今日待打卡（按频率过滤，附带今日完成版本 / 戒断今日摘要 / 番茄统计） |
 | GET | `/habits/stats` | 统计（累计 / 本月完成率 / 最长连续） |
-| POST | `/checkins` | 打卡（幂等防重、重算链、发积分） |
+| PUT | `/habits/{habitId}/bad-logs` | 戒断习惯保存某天出现次数 + 发生时间（0 次自动打卡计连续，>0 次撤销当日打卡） |
+| GET | `/habits/{habitId}/bad-logs/trend?days=30` | 戒断习惯近 N 天趋势（零填充、日均、0 次天数、上周期对比） |
+| POST | `/checkins` | 打卡（幂等防重、重算链、发积分；有完成版本的习惯需传 `variantId`） |
 | DELETE | `/checkins/{id}` | 撤销打卡 |
 | GET | `/checkins/month?month=2026-08` | 月度打卡日期（热力图） |
 | GET | `/checkins/habit/{habitId}` | 某习惯的打卡历史 |
@@ -118,6 +125,10 @@ npm run dev
 | POST | `/journals/{id}/restore` | 恢复软删除的日记（暂无前端入口） |
 | POST/DELETE | `/journals/{id}/images` | 日记图片上传 / 删除（桶私有，响应里带 `url` 预签名地址） |
 | GET/POST | `/reflections` · `/reflections/{id}` | 心得 CRUD（`GET /journal/{id}`、`/habit/{id}` 按来源查） |
+| POST | `/pomodoros/start` | 开始番茄（时长取习惯 `pomodoroMinutes`，缺省 25 分钟；同用户其它未完成番茄自动放弃） |
+| GET | `/pomodoros/active` | 当前进行中的番茄（到点未完成的自动结算为已完成） |
+| POST | `/pomodoros/{id}/complete` · `/abandon` | 到点完成（服务端校验已到时长）/ 放弃番茄 |
+| GET | `/pomodoros/stats?habitId=` | 按习惯统计今日 / 累计已完成番茄数与累计专注分钟 |
 
 统一响应格式：`{ code, message, data, timestamp }`，code=200 成功，401 未登录，3001 今日已打卡等业务码见 `ErrorCode.java`。
 
@@ -132,6 +143,9 @@ npm run dev
 4. **频率模型**：DAILY / WEEKLY_DAYS（如周一三五）/ WEEKLY_COUNT（每周 N 次，链按「周」计）。
 5. **积分体系**：打卡 +10，里程碑 7/30/100 天分别 +50/+200/+500（写入 achievements），每 100 分升 1 级。
 6. **提示不落到静态方法上**：请求层在模块作用域，拿不到 antd 的 ConfigProvider 上下文，所以 `api/feedback.ts` 暴露一个可注入的提示桥，由根组件的 `ToastBridge` 注入 `App.useApp()` 的实例 —— 这样登录失败这种「布局还没挂载」的场景也能正确弹出错误。
+7. **戒断记录与打卡联动**：戒断习惯每日记录 `occurrence_count` + `occurrence_times`（逗号分隔 HH:mm）；保存时若为 0 次则复用 `CheckinService.checkin` 生成当日打卡（连续链 / 积分 / 里程碑一致），>0 次则撤销当日打卡。趋势接口按 `max(创建日, 今天-N+1)` 裁剪窗口，避免新建习惯被算成「连续 30 天 0 次」。
+8. **版本拆分与快照**：`habit_variants` 归习惯所有，更新时带 id 原地改、不带 id 新增、缺失的删除；`checkins.variant_id` 外键 `ON DELETE SET NULL`，同时冗余 `variant_name` 快照，删版本/改版本名后历史打卡仍可追溯。
+9. **番茄以服务端时钟为准**：会话存 `pomodoro_sessions`（RUNNING/COMPLETED/ABANDONED），前端用服务端返回的 `remainingSeconds` 做倒计时（不解析本地时区）；`complete` 校验已到时长（容忍 2 秒偏差），刷新、切后台、关闭弹窗都不丢计时。
 
 ## 环境变量
 

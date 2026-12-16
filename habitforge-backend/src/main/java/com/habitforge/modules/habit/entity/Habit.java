@@ -49,6 +49,12 @@ public class Habit {
     /** 习惯叠加：继[某习惯]之后 */
     private String stackAfter;
 
+    /** 是否开启番茄计时器（仅学习类习惯可开启） */
+    private Integer pomodoroEnabled;
+
+    /** 番茄默认时长（分钟） */
+    private Integer pomodoroMinutes;
+
     private Integer isActive;
 
     /** 逻辑删除 */

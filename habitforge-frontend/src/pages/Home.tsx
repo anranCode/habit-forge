@@ -16,7 +16,7 @@ import {
 } from 'antd'
 import { FireOutlined, PlusOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
-import type { Habit, JournalDetail, Reflection } from '@/types'
+import type { BadHabitLogResult, Habit, HabitVariant, JournalDetail, PomodoroStats, Reflection } from '@/types'
 import {
   apiCheckin,
   apiReflectionsByJournal,
@@ -25,6 +25,9 @@ import {
 } from '@/api'
 import HabitCard from '@/components/HabitCard'
 import ReflectionModal from '@/components/ReflectionModal'
+import VariantPickerModal from '@/components/VariantPickerModal'
+import BadHabitLogModal from '@/components/BadHabitLogModal'
+import PomodoroModal from '@/components/PomodoroModal'
 import { useAuth } from '@/auth/AuthContext'
 import { greeting, todayStr, weekdayCn } from '@/utils/date'
 import { moodEmoji } from '@/utils/format'
@@ -54,6 +57,13 @@ export default function Home() {
   const [editorReflection, setEditorReflection] = useState<Reflection | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
 
+  // 版本选择（好习惯拆分版本后当天选一个版本打卡）
+  const [variantHabit, setVariantHabit] = useState<Habit | null>(null)
+  const [checkingVariantKey, setCheckingVariantKey] = useState('')
+  // 戒断习惯：每日出现记录 / 番茄计时弹窗
+  const [badLogHabit, setBadLogHabit] = useState<Habit | null>(null)
+  const [pomodoroHabit, setPomodoroHabit] = useState<Habit | null>(null)
+
   const loadJournal = useCallback(async () => {
     const j = await apiTodayJournal(todayStr()).catch(() => null)
     setJournal(j)
@@ -81,25 +91,84 @@ export default function Home() {
 
   const reflectionOf = (habitId: string) => reflections.find((r) => r.habitId === habitId) ?? null
 
-  const doCheckin = async (habit: Habit) => {
+  /** 静默刷新今日习惯（番茄开始/完成/放弃后更新卡片上的数量与专注状态） */
+  const refreshHabits = useCallback(async () => {
+    const hs = await apiTodayHabits().catch(() => null)
+    if (hs) setHabits(hs)
+  }, [])
+
+  const doCheckin = async (habit: Habit, variant?: HabitVariant) => {
+    const variants = habit.variants ?? []
+    // 拆分了版本的习惯：先弹出选择框，让用户选今天实际完成的版本
+    if (!variant && habit.habitType !== 'BAD' && variants.length > 0) {
+      setVariantHabit(habit)
+      return
+    }
     setCheckingId(habit.id)
+    if (variant) setCheckingVariantKey(variant.id ?? variant.name)
     try {
-      const res = await apiCheckin({ habitId: habit.id, checkDate: todayStr() })
+      const res = await apiCheckin({
+        habitId: habit.id,
+        checkDate: todayStr(),
+        variantId: variant?.id ?? undefined
+      })
       setHabits((prev) =>
         prev.map((h) =>
           h.id === habit.id
-            ? { ...h, checkedToday: true, currentStreak: res.streak.currentStreak, missedYesterday: false }
+            ? {
+                ...h,
+                checkedToday: true,
+                currentStreak: res.streak.currentStreak,
+                longestStreak: res.streak.longestStreak,
+                missedYesterday: false,
+                todayVariantName: res.checkin.variantName
+              }
             : h
         )
       )
+      if (variant) setVariantHabit(null)
       addPoints(res.pointsEarned)
+      const variantText = res.checkin.variantName ? ` · ${res.checkin.variantName}` : ''
       const extra = res.newAchievements.length ? `｜🎉 解锁：${res.newAchievements.join('、')}` : ''
-      message.success(`打卡成功 🔥 连续 ${res.streak.currentStreak} 天 · +${res.pointsEarned} 积分${extra}`)
+      message.success(
+        `打卡成功 🔥 连续 ${res.streak.currentStreak} 天${variantText} · +${res.pointsEarned} 积分${extra}`
+      )
     } catch {
       /* 错误提示已由请求拦截器统一处理 */
     } finally {
       setCheckingId('')
+      setCheckingVariantKey('')
     }
+  }
+
+  const handleBadLogSaved = (habitId: string, res: BadHabitLogResult) => {
+    setHabits((prev) =>
+      prev.map((h) =>
+        h.id === habitId
+          ? {
+              ...h,
+              todayBadCount: res.count,
+              todayBadTimes: res.times,
+              checkedToday: res.checked,
+              currentStreak: res.currentStreak,
+              longestStreak: res.longestStreak,
+              missedYesterday: res.checked ? false : h.missedYesterday
+            }
+          : h
+      )
+    )
+    if (res.pointsDelta) addPoints(res.pointsDelta)
+  }
+
+  const handlePomodoroStats = (habitId: string, st: PomodoroStats) => {
+    setHabits((prev) =>
+      prev.map((h) =>
+        h.id === habitId
+          ? { ...h, pomodoroTodayCount: st.todayCompleted, pomodoroTotalCount: st.totalCompleted }
+          : h
+      )
+    )
+    void refreshHabits()
   }
 
   const openReflection = (habit: Habit) => {
@@ -220,6 +289,8 @@ export default function Home() {
                     loading={checkingId === h.id}
                     onOpen={() => navigate(`/habits/${h.id}`)}
                     onCheck={(habit) => void doCheckin(habit)}
+                    onLogBad={(habit) => setBadLogHabit(habit)}
+                    onPomodoro={(habit) => setPomodoroHabit(habit)}
                     footer={
                       <div
                         onClick={(e) => {
@@ -290,6 +361,30 @@ export default function Home() {
         reflection={editorReflection}
         onClose={() => setEditorOpen(false)}
         onSaved={() => void loadJournal()}
+      />
+
+      <VariantPickerModal
+        open={Boolean(variantHabit)}
+        habit={variantHabit}
+        loadingVariantId={checkingVariantKey}
+        onClose={() => {
+          if (!checkingVariantKey) setVariantHabit(null)
+        }}
+        onPick={(habit, variant) => void doCheckin(habit, variant)}
+      />
+
+      <BadHabitLogModal
+        open={Boolean(badLogHabit)}
+        habit={badLogHabit}
+        onClose={() => setBadLogHabit(null)}
+        onSaved={handleBadLogSaved}
+      />
+
+      <PomodoroModal
+        open={Boolean(pomodoroHabit)}
+        habit={pomodoroHabit}
+        onClose={() => setPomodoroHabit(null)}
+        onStatsChange={handlePomodoroStats}
       />
     </div>
   )

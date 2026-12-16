@@ -47,6 +47,16 @@ export type FrequencyType = 'DAILY' | 'WEEKLY_DAYS' | 'WEEKLY_COUNT'
 /** GOOD 好习惯（要做到） / BAD 坏习惯戒断（打卡语义为「今天忍住了」） */
 export type HabitType = 'GOOD' | 'BAD'
 
+/** 习惯完成版本/子任务（如「完整训练」「两分钟简化训练」），当天完成任一版本都算打卡 */
+export interface HabitVariant {
+  /** 已有版本回传 id；新增不传 */
+  id?: string
+  name: string
+  description?: string
+  durationMinutes?: number
+  sortOrder?: number
+}
+
 export interface Habit {
   id: string
   name: string
@@ -63,12 +73,30 @@ export interface Habit {
   isActive: boolean
   priority?: number
   createdAt?: string
+  /** 完成版本/子任务 */
+  variants?: HabitVariant[]
+  /** 是否开启番茄计时器（仅学习类习惯） */
+  pomodoroEnabled?: boolean
+  /** 番茄默认时长（分钟，默认 25） */
+  pomodoroMinutes?: number
   /** 列表附带字段 */
   currentStreak?: number
   longestStreak?: number
   checkedToday?: boolean
   missedYesterday?: boolean
   weekCheckedCount?: number
+  /** 今日打卡实际完成的版本名称 */
+  todayVariantName?: string
+  /** 戒断习惯：今日出现次数（null=今日未记录，0=忍住了） */
+  todayBadCount?: number | null
+  /** 戒断习惯：今日发生时间列表 */
+  todayBadTimes?: string[]
+  /** 番茄：今日已完成数 */
+  pomodoroTodayCount?: number
+  /** 番茄：累计已完成数 */
+  pomodoroTotalCount?: number
+  /** 番茄：是否有进行中的番茄 */
+  pomodoroRunning?: boolean
 }
 
 export interface HabitCreatePayload {
@@ -83,6 +111,9 @@ export interface HabitCreatePayload {
   execTime?: string
   execPlace?: string
   stackAfter?: string
+  variants?: HabitVariant[]
+  pomodoroEnabled?: boolean
+  pomodoroMinutes?: number
 }
 
 export interface HabitUpdatePayload extends Partial<HabitCreatePayload> {
@@ -107,6 +138,8 @@ export interface CheckinRecord {
   habitId: string
   checkDate: string
   isCompleted: number
+  variantId?: string
+  variantName?: string
   note?: string
   createdAt?: string
 }
@@ -114,6 +147,8 @@ export interface CheckinRecord {
 export interface CheckinPayload {
   habitId: string
   checkDate?: string
+  /** 实际完成的版本ID（习惯配置了完成版本时必填） */
+  variantId?: string
   note?: string
 }
 
@@ -125,6 +160,69 @@ export interface CheckinResponse {
   }
   pointsEarned: number
   newAchievements: string[]
+}
+
+// ---------- 戒断习惯每日记录 ----------
+export interface BadHabitDay {
+  date: string
+  count: number
+  times: string[]
+  note?: string
+  recorded: boolean
+}
+
+export interface BadHabitTrend {
+  habitId: string
+  days: number
+  daily: BadHabitDay[]
+  totalCount: number
+  avgPerDay: number
+  cleanDays: number
+  recordedDays: number
+  maxCount: number
+  /** 上一个等长周期的出现总次数；无可比周期时为 null */
+  prevTotalCount?: number | null
+}
+
+export interface BadHabitLogPayload {
+  logDate?: string
+  count: number
+  times?: string[]
+  note?: string
+}
+
+export interface BadHabitLogResult {
+  habitId: string
+  logDate: string
+  count: number
+  times: string[]
+  note?: string
+  checked: boolean
+  currentStreak: number
+  longestStreak: number
+  pointsDelta: number
+}
+
+// ---------- 番茄计时 ----------
+export type PomodoroStatus = 'RUNNING' | 'COMPLETED' | 'ABANDONED'
+
+export interface PomodoroSession {
+  id: string
+  habitId: string
+  habitName?: string
+  durationMinutes: number
+  startedAt: string
+  endedAt?: string | null
+  status: PomodoroStatus
+  /** 剩余秒数（服务端按自己的时钟算好，前端不解析本地时区） */
+  remainingSeconds: number
+}
+
+export interface PomodoroStats {
+  habitId: string
+  todayCompleted: number
+  totalCompleted: number
+  totalMinutes: number
 }
 
 export interface StreakTopItem {

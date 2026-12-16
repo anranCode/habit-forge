@@ -1,5 +1,8 @@
 import client from './client'
 import type {
+  BadHabitLogPayload,
+  BadHabitLogResult,
+  BadHabitTrend,
   CheckinPayload,
   CheckinRecord,
   CheckinResponse,
@@ -16,6 +19,8 @@ import type {
   LoginRequest,
   LoginResponse,
   MonthCheckins,
+  PomodoroSession,
+  PomodoroStats,
   Reflection,
   ReflectionPayload,
   ReflectionUpdatePayload,
@@ -54,6 +59,30 @@ export const apiUpdateHabit = (id: string, data: HabitUpdatePayload) =>
   client.put<never, Habit>(`/habits/${id}`, data)
 
 export const apiDeleteHabit = (id: string) => client.delete<never, void>(`/habits/${id}`)
+
+// ---------- 戒断习惯每日记录 ----------
+export const apiBadHabitTrend = (habitId: string, days = 30) =>
+  client.get<never, BadHabitTrend>(`/habits/${habitId}/bad-logs/trend`, { params: { days } })
+
+/** 保存某天出现次数与发生时间：0 次 = 忍住了（自动打卡），>0 次 = 出现（撤销当日打卡） */
+export const apiSaveBadHabitLog = (habitId: string, data: BadHabitLogPayload) =>
+  client.put<never, BadHabitLogResult>(`/habits/${habitId}/bad-logs`, data)
+
+// ---------- 番茄计时 ----------
+export const apiPomodoroStart = (habitId: string, durationMinutes?: number) =>
+  client.post<never, PomodoroSession>('/pomodoros/start', { habitId, durationMinutes })
+
+/** 当前进行中的番茄，没有时返回 null */
+export const apiPomodoroActive = () => client.get<never, PomodoroSession | null>('/pomodoros/active')
+
+export const apiPomodoroComplete = (id: string) =>
+  client.post<never, PomodoroStats>(`/pomodoros/${id}/complete`)
+
+export const apiPomodoroAbandon = (id: string) =>
+  client.post<never, PomodoroStats>(`/pomodoros/${id}/abandon`)
+
+export const apiPomodoroStats = (habitId: string) =>
+  client.get<never, PomodoroStats>('/pomodoros/stats', { params: { habitId } })
 
 // ---------- 打卡 ----------
 export const apiCheckin = (data: CheckinPayload) =>

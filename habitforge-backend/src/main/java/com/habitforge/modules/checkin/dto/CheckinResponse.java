@@ -17,6 +17,9 @@ public class CheckinResponse {
         private String habitId;
         private LocalDate checkDate;
         private Boolean isCompleted;
+        /** 实际完成的版本ID/名称（无版本习惯为 null） */
+        private String variantId;
+        private String variantName;
         private String note;
     }
 

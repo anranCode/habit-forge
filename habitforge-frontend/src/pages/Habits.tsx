@@ -58,11 +58,19 @@ export default function Habits() {
       dataIndex: 'name',
       render: (_, r) => (
         <Space orientation="vertical" size={2}>
-          <Space size={6}>
+          <Space size={4} wrap>
             <Typography.Text strong>{r.name}</Typography.Text>
             {r.habitType === 'BAD' && (
               <Tag color="volcano" variant="filled">
                 戒断
+              </Tag>
+            )}
+            {Boolean(r.variants?.length) && (
+              <Tag variant="filled">{r.variants!.length} 个版本</Tag>
+            )}
+            {r.pomodoroEnabled && (
+              <Tag color="orange" variant="filled">
+                🍅 累计 {r.pomodoroTotalCount ?? 0}
               </Tag>
             )}
             {!r.isActive && <Tag variant="filled">已归档</Tag>}
@@ -100,10 +108,31 @@ export default function Habits() {
     },
     {
       title: '今日',
-      dataIndex: 'checkedToday',
-      width: 80,
-      render: (v?: boolean) =>
-        v ? <Tag color="success" variant="filled">已打卡</Tag> : <Tag variant="filled">未打卡</Tag>
+      key: 'today',
+      width: 150,
+      render: (_, r) => {
+        if (r.habitType === 'BAD') {
+          if (r.todayBadCount === null || r.todayBadCount === undefined) {
+            return <Tag variant="filled">未记录</Tag>
+          }
+          return r.todayBadCount === 0 ? (
+            <Tag color="success" variant="filled">
+              0 次 · 忍住了
+            </Tag>
+          ) : (
+            <Tag color="volcano" variant="filled">
+              出现 {r.todayBadCount} 次
+            </Tag>
+          )
+        }
+        return r.checkedToday ? (
+          <Tag color="success" variant="filled">
+            {r.todayVariantName ? `✓ ${r.todayVariantName}` : '已打卡'}
+          </Tag>
+        ) : (
+          <Tag variant="filled">未打卡</Tag>
+        )
+      }
     },
     {
       title: '操作',
@@ -146,9 +175,14 @@ export default function Habits() {
           <h1 className="page-title">习惯管理</h1>
           <p className="page-sub">你管理什么，什么就会生长</p>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/habits/new')}>
-          新建习惯
-        </Button>
+        <Space wrap>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/habits/new?type=GOOD')}>
+            培养好习惯
+          </Button>
+          <Button icon={<PlusOutlined />} onClick={() => navigate('/habits/new?type=BAD')}>
+            戒断坏习惯
+          </Button>
+        </Space>
       </div>
 
       {stats && (

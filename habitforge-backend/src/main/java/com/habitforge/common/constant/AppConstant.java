@@ -35,6 +35,29 @@ public final class AppConstant {
     /** 学习时长按日聚合查询区间上限（天） */
     public static final int STUDY_TIME_MAX_RANGE_DAYS = 366;
 
+    // ================= 习惯增强：完成版本 / 戒断记录 / 番茄计时 =================
+
+    /** 单个习惯最多可设置的完成版本/子任务数 */
+    public static final int HABIT_VARIANT_MAX = 8;
+
+    /** 番茄默认时长（分钟） */
+    public static final int POMODORO_DEFAULT_MINUTES = 25;
+
+    /** 番茄自定义时长上限（分钟） */
+    public static final int POMODORO_MAX_MINUTES = 180;
+
+    /** 番茄完成判定容差（秒）：客户端到点发起完成请求，容忍极小的时钟/网络偏差 */
+    public static final int POMODORO_COMPLETE_TOLERANCE_SECONDS = 2;
+
+    /** 戒断习惯单日出现次数上限 */
+    public static final int BAD_HABIT_MAX_COUNT = 99;
+
+    /** 戒断趋势默认统计天数 */
+    public static final int BAD_HABIT_TREND_DEFAULT_DAYS = 30;
+
+    /** 戒断趋势最多查询天数 */
+    public static final int BAD_HABIT_TREND_MAX_DAYS = 90;
+
     // ================= P2 手机节制 =================
 
     /** 用户未设置上限时的每日娱乐时长上限（分钟） */

@@ -2,18 +2,23 @@ package com.habitforge.modules.checkin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.habitforge.common.constant.AppConstant;
+import com.habitforge.common.enums.HabitTypeEnum;
 import com.habitforge.common.exception.BusinessException;
 import com.habitforge.common.exception.ErrorCode;
 import com.habitforge.common.util.RedisUtil;
 import com.habitforge.modules.achievement.entity.Achievement;
 import com.habitforge.modules.achievement.mapper.AchievementMapper;
+import com.habitforge.modules.badhabit.entity.BadHabitLog;
+import com.habitforge.modules.badhabit.mapper.BadHabitLogMapper;
 import com.habitforge.modules.checkin.dto.CheckinRequest;
 import com.habitforge.modules.checkin.dto.CheckinResponse;
 import com.habitforge.modules.checkin.entity.Checkin;
 import com.habitforge.modules.checkin.mapper.CheckinMapper;
 import com.habitforge.modules.checkin.service.CheckinService;
 import com.habitforge.modules.habit.entity.Habit;
+import com.habitforge.modules.habit.entity.HabitVariant;
 import com.habitforge.modules.habit.mapper.HabitMapper;
+import com.habitforge.modules.habit.mapper.HabitVariantMapper;
 import com.habitforge.modules.streak.entity.Streak;
 import com.habitforge.modules.streak.service.StreakService;
 import com.habitforge.modules.user.service.UserService;
@@ -39,6 +44,8 @@ public class CheckinServiceImpl implements CheckinService {
 
     private final CheckinMapper checkinMapper;
     private final HabitMapper habitMapper;
+    private final HabitVariantMapper habitVariantMapper;
+    private final BadHabitLogMapper badHabitLogMapper;
     private final AchievementMapper achievementMapper;
     private final StreakService streakService;
     private final UserService userService;
@@ -73,11 +80,50 @@ public class CheckinServiceImpl implements CheckinService {
             throw new BusinessException(ErrorCode.CHECKIN_DATE_INVALID);
         }
 
-        // 3. 写打卡记录（唯一键防重）
+        // 3. 版本校验（好习惯） / 戒断记录一致性校验（坏习惯）
+        boolean isBad = HabitTypeEnum.BAD.name().equals(habit.getHabitType());
+        String variantId = null;
+        String variantName = null;
+        BadHabitLog existingBadLog = null;
+        if (isBad) {
+            if (request.getVariantId() != null && !request.getVariantId().isBlank()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "戒断习惯不支持完成版本");
+            }
+            existingBadLog = badHabitLogMapper.selectOne(new LambdaQueryWrapper<BadHabitLog>()
+                    .eq(BadHabitLog::getHabitId, habit.getId())
+                    .eq(BadHabitLog::getLogDate, checkDate)
+                    .last("LIMIT 1"));
+            if (existingBadLog != null && existingBadLog.getOccurrenceCount() != null
+                    && existingBadLog.getOccurrenceCount() > 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "当日已记录出现次数，请通过戒断记录修改");
+            }
+        } else {
+            List<HabitVariant> variants = habitVariantMapper.selectList(new LambdaQueryWrapper<HabitVariant>()
+                    .eq(HabitVariant::getHabitId, habit.getId()));
+            if (!variants.isEmpty()) {
+                // 拆分了版本的习惯必须选择实际完成的版本；任一版本均计为有效打卡
+                String requestedVariantId = request.getVariantId();
+                if (requestedVariantId == null || requestedVariantId.isBlank()) {
+                    throw new BusinessException(ErrorCode.HABIT_VARIANT_REQUIRED);
+                }
+                HabitVariant chosen = variants.stream()
+                        .filter(v -> v.getId().equals(requestedVariantId))
+                        .findFirst()
+                        .orElseThrow(() -> new BusinessException(ErrorCode.HABIT_VARIANT_NOT_FOUND));
+                variantId = chosen.getId();
+                variantName = chosen.getName();
+            } else if (request.getVariantId() != null && !request.getVariantId().isBlank()) {
+                throw new BusinessException(ErrorCode.HABIT_VARIANT_NOT_FOUND);
+            }
+        }
+
+        // 4. 写打卡记录（唯一键防重）
         Checkin checkin = new Checkin();
         checkin.setHabitId(habit.getId());
         checkin.setCheckDate(checkDate);
         checkin.setIsCompleted(1);
+        checkin.setVariantId(variantId);
+        checkin.setVariantName(variantName);
         checkin.setNote(request.getNote());
         try {
             checkinMapper.insert(checkin);
@@ -85,10 +131,19 @@ public class CheckinServiceImpl implements CheckinService {
             throw new BusinessException(ErrorCode.CHECKIN_DUPLICATE);
         }
 
-        // 4. 全量重算习惯链
+        // 戒断习惯直接打卡视为当日 0 次（忍住了）：补齐当日记录，保证记录表与打卡表一致
+        if (isBad && existingBadLog == null) {
+            BadHabitLog logRow = new BadHabitLog();
+            logRow.setHabitId(habit.getId());
+            logRow.setLogDate(checkDate);
+            logRow.setOccurrenceCount(0);
+            badHabitLogMapper.insert(logRow);
+        }
+
+        // 5. 全量重算习惯链
         Streak streak = streakService.recalculate(habit.getId());
 
-        // 5. 积分与里程碑成就
+        // 6. 积分与里程碑成就
         List<String> newAchievements = grantMilestones(userId, streak.getCurrentStreak());
         int total = AppConstant.POINTS_PER_CHECKIN + bonusOf(newAchievements);
         userService.addPoints(userId, total);
@@ -102,6 +157,8 @@ public class CheckinServiceImpl implements CheckinService {
                         .habitId(checkin.getHabitId())
                         .checkDate(checkin.getCheckDate())
                         .isCompleted(true)
+                        .variantId(checkin.getVariantId())
+                        .variantName(checkin.getVariantName())
                         .note(checkin.getNote())
                         .build())
                 .streak(CheckinResponse.StreakInfo.builder()

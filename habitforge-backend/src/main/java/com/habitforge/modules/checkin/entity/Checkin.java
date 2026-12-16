@@ -21,6 +21,12 @@ public class Checkin {
 
     private Integer isCompleted;
 
+    /** 实际完成的版本/子任务ID（仅拆分了版本的习惯有值） */
+    private String variantId;
+
+    /** 实际完成版本的名称快照（版本被删除后仍可追溯） */
+    private String variantName;
+
     private String note;
 
     private LocalDateTime createdAt;

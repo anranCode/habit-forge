@@ -219,3 +219,294 @@ body {
 }
 
 
+
+/* ============================================================
+   习惯增强：类型选择 / 完成版本 / 戒断记录 / 趋势图 / 番茄计时
+   ============================================================ */
+.hf-sheet-modal {
+  max-width: calc(100vw - 24px);
+}
+
+/* 新建习惯类型选择卡 */
+.hf-type-card {
+  height: 100%;
+  border-radius: 16px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+
+.hf-type-card:hover {
+  border-color: #ffb066 !important;
+  box-shadow: 0 10px 28px rgba(255, 122, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* 表单分区 */
+.hf-form-section {
+  margin: 4px 0 10px;
+  padding-top: 12px;
+  border-top: 1px dashed #eef0f3;
+}
+
+.hf-form-section__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2329;
+  margin-bottom: 4px;
+}
+
+.hf-form-section__hint {
+  font-size: 12px;
+  color: var(--hf-text-sub);
+  line-height: 1.7;
+  margin-bottom: 10px;
+}
+
+.hf-variant-row {
+  padding: 10px 12px;
+  border: 1px solid #f0f1f3;
+  border-radius: 12px;
+  background: #fafbfc;
+}
+
+.hf-variant-row__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.hf-pomodoro-setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff7e6, #fffaf2);
+  border: 1px solid #ffe7ba;
+}
+
+.hf-pomodoro-setting .hf-form-section__title {
+  margin-bottom: 4px;
+}
+
+/* 版本选择列表项（弹窗 / 详情页共用） */
+.hf-variant-tile {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #eceef2;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.hf-variant-tile:hover:not(:disabled) {
+  border-color: #ffb066;
+  box-shadow: 0 4px 14px rgba(255, 122, 0, 0.1);
+}
+
+.hf-variant-tile:active:not(:disabled) {
+  transform: scale(0.995);
+}
+
+.hf-variant-tile:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.hf-variant-tile--done {
+  border-color: #b7eb8f;
+  background: #f6ffed;
+  opacity: 1 !important;
+}
+
+/* 戒断记录弹窗 */
+.hf-count-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 12px 0 10px;
+}
+
+.hf-count-stepper__value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 88px;
+  justify-content: center;
+}
+
+.hf-count-stepper__value span {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  color: #1f2329;
+  font-variant-numeric: tabular-nums;
+}
+
+.hf-count-stepper__value small {
+  font-size: 13px;
+  color: var(--hf-text-sub);
+}
+
+.hf-bad-clean-hint {
+  margin: 4px 0 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6ffed;
+  border: 1px solid #d9f7be;
+  color: #389e0d;
+  font-size: 13px;
+  text-align: center;
+}
+
+.hf-field-label {
+  font-size: 12px;
+  color: var(--hf-text-sub);
+  margin-bottom: 6px;
+}
+
+.hf-time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hf-native-time {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #1f2329;
+  background: #fff;
+  outline: none;
+}
+
+.hf-native-time:focus {
+  border-color: #ff7a00;
+  box-shadow: 0 0 0 2px rgba(255, 122, 0, 0.12);
+}
+
+/* 戒断趋势图 */
+.hf-legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.hf-legend-dash {
+  display: inline-block;
+  width: 14px;
+  border-top: 1px dashed #ff7a00;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.hf-chart-detail {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fafbfc;
+  border-radius: 10px;
+  border: 1px solid #f0f1f3;
+}
+
+.hf-slot-row {
+  display: grid;
+  grid-template-columns: 86px 1fr 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+.hf-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #f0f1f3;
+  overflow: hidden;
+}
+
+.hf-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* 番茄计时器 */
+.hf-pomodoro {
+  max-width: 340px;
+  margin: 0 auto;
+  padding: 4px 0 2px;
+}
+
+.hf-timer {
+  position: relative;
+  width: 170px;
+  height: 170px;
+  margin: 4px auto 0;
+}
+
+.hf-timer__ring {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hf-timer__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.hf-timer__time {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #1f2329;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.hf-timer__label {
+  font-size: 12px;
+  color: var(--hf-text-sub);
+}
+
+@media (max-width: 768px) {
+  .hf-sheet-modal {
+    top: 16px !important;
+    margin-bottom: 16px;
+  }
+
+  .hf-pomodoro-setting {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hf-slot-row {
+    grid-template-columns: 78px 1fr 26px;
+  }
+}

@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS habits (
     exec_time           VARCHAR(50)     NULL COMMENT '执行时间(如: 07:00)',
     exec_place          VARCHAR(100)    NULL COMMENT '执行地点(如: 客厅)',
     stack_after         VARCHAR(100)    NULL COMMENT '习惯叠加: 继[某习惯]之后',
+    pomodoro_enabled    TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否开启番茄计时器(仅学习类习惯)',
+    pomodoro_minutes    INT             NOT NULL DEFAULT 25 COMMENT '番茄默认时长(分钟)',
     is_active           TINYINT(1)      DEFAULT 1 COMMENT '是否进行中',
     deleted             TINYINT(1)      DEFAULT 0 COMMENT '逻辑删除: 0正常 1已删除',
     priority            INT             DEFAULT 0 COMMENT '优先级(数字越大越靠前)',
@@ -59,6 +61,23 @@ CREATE TABLE IF NOT EXISTS habits (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='习惯表';
 
 -- ============================================================
+-- 2.1 习惯完成版本/子任务表（如腹肌训练: 完整训练 / 两分钟简化训练）
+--     当天完成任一版本均计为有效打卡，checkins 记录实际完成版本
+-- ============================================================
+CREATE TABLE IF NOT EXISTS habit_variants (
+    id                  VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    habit_id            VARCHAR(36)     NOT NULL COMMENT '所属习惯',
+    name                VARCHAR(50)     NOT NULL COMMENT '版本/子任务名称',
+    description         VARCHAR(200)    NULL COMMENT '版本说明(可选)',
+    duration_minutes    INT             NULL COMMENT '预计时长(分钟, 可选)',
+    sort_order          INT             DEFAULT 0 COMMENT '排序(越小越靠前)',
+    created_at          DATETIME        DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    INDEX idx_variant_habit (habit_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='习惯完成版本表';
+
+-- ============================================================
 -- 3. 打卡记录表
 -- ============================================================
 CREATE TABLE IF NOT EXISTS checkins (
@@ -66,14 +85,56 @@ CREATE TABLE IF NOT EXISTS checkins (
     habit_id        VARCHAR(36)     NOT NULL COMMENT '习惯ID',
     check_date      DATE            NOT NULL COMMENT '打卡日期',
     is_completed    TINYINT(1)      DEFAULT 1 COMMENT '是否完成',
+    variant_id      VARCHAR(36)     NULL COMMENT '实际完成的版本/子任务ID',
+    variant_name    VARCHAR(50)     NULL COMMENT '实际完成版本名称快照(版本删除后仍可追溯)',
     note            VARCHAR(500)    NULL COMMENT '备注/感想',
     created_at      DATETIME        DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    FOREIGN KEY (variant_id) REFERENCES habit_variants(id) ON DELETE SET NULL,
     UNIQUE KEY uk_habit_date (habit_id, check_date),
     INDEX idx_habit_id (habit_id),
     INDEX idx_check_date (check_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='打卡记录表';
+
+-- ============================================================
+-- 3.1 戒断习惯每日出现记录表（0 次 = 当天忍住了 → 同步 checkins 计入连续链）
+--     occurrence_times 为逗号分隔的 HH:mm，如 "14:30,22:10"
+-- ============================================================
+CREATE TABLE IF NOT EXISTS bad_habit_logs (
+    id                VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    habit_id          VARCHAR(36)     NOT NULL COMMENT '戒断习惯ID',
+    log_date          DATE            NOT NULL COMMENT '记录日期',
+    occurrence_count  INT             NOT NULL DEFAULT 0 COMMENT '当日出现/复犯次数, 0=忍住了',
+    occurrence_times  VARCHAR(600)    NULL COMMENT '发生时间列表(HH:mm 逗号分隔)',
+    note              VARCHAR(200)    NULL COMMENT '诱因/情境备注',
+    created_at        DATETIME        DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_bad_habit_date (habit_id, log_date),
+    INDEX idx_bad_habit_date (habit_id, log_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='戒断习惯每日出现记录表';
+
+-- ============================================================
+-- 3.2 番茄计时记录表（按习惯统计已完成番茄次数）
+--     status: RUNNING 进行中 / COMPLETED 已完成 / ABANDONED 已放弃
+-- ============================================================
+CREATE TABLE IF NOT EXISTS pomodoro_sessions (
+    id                VARCHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    user_id           VARCHAR(36)     NOT NULL COMMENT '所属用户',
+    habit_id          VARCHAR(36)     NOT NULL COMMENT '关联习惯',
+    duration_minutes  INT             NOT NULL DEFAULT 25 COMMENT '本次番茄时长(分钟)',
+    started_at        DATETIME        NOT NULL COMMENT '开始时间',
+    ended_at          DATETIME        NULL COMMENT '结束时间(完成/放弃)',
+    status            VARCHAR(20)     NOT NULL DEFAULT 'RUNNING' COMMENT 'RUNNING/COMPLETED/ABANDONED',
+    created_at        DATETIME        DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME        DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    INDEX idx_pomodoro_habit_status (habit_id, status),
+    INDEX idx_pomodoro_user_status (user_id, status),
+    INDEX idx_pomodoro_ended (habit_id, ended_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='番茄计时记录表';
 
 -- ============================================================
 -- 4. 习惯链表
