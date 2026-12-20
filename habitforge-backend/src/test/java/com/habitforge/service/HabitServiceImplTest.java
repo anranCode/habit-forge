@@ -1,9 +1,14 @@
 package com.habitforge.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.habitforge.common.exception.BusinessException;
+import com.habitforge.modules.badhabit.entity.BadHabitLog;
 import com.habitforge.modules.badhabit.mapper.BadHabitLogMapper;
+import com.habitforge.modules.checkin.entity.Checkin;
 import com.habitforge.modules.checkin.mapper.CheckinMapper;
+import com.habitforge.modules.streak.entity.Streak;
 import com.habitforge.modules.habit.dto.HabitCreateDTO;
 import com.habitforge.modules.habit.dto.HabitResponseDTO;
 import com.habitforge.modules.habit.dto.HabitVariantDTO;
@@ -12,8 +17,11 @@ import com.habitforge.modules.habit.entity.HabitVariant;
 import com.habitforge.modules.habit.mapper.HabitMapper;
 import com.habitforge.modules.habit.mapper.HabitVariantMapper;
 import com.habitforge.modules.habit.service.impl.HabitServiceImpl;
+import com.habitforge.modules.pomodoro.entity.PomodoroSession;
 import com.habitforge.modules.pomodoro.mapper.PomodoroSessionMapper;
 import com.habitforge.modules.streak.mapper.StreakMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -48,6 +56,21 @@ class HabitServiceImplTest {
 
     @InjectMocks
     private HabitServiceImpl service;
+
+    /**
+     * 纯 Mockito 单测不会启动 MyBatis-Plus，服务里的 LambdaQueryWrapper 解析列名需要实体元数据缓存。
+     * 这里手动注册一次表信息，避免 "can not find lambda cache for this entity"。
+     */
+    @BeforeAll
+    static void initTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, Habit.class);
+        TableInfoHelper.initTableInfo(assistant, HabitVariant.class);
+        TableInfoHelper.initTableInfo(assistant, Checkin.class);
+        TableInfoHelper.initTableInfo(assistant, Streak.class);
+        TableInfoHelper.initTableInfo(assistant, BadHabitLog.class);
+        TableInfoHelper.initTableInfo(assistant, PomodoroSession.class);
+    }
 
     private HabitVariantDTO variant(String name, String desc, Integer minutes) {
         HabitVariantDTO v = new HabitVariantDTO();

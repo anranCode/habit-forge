@@ -494,7 +494,7 @@ export default function HabitDetail() {
             <Descriptions.Item label="分类">{categoryLabel[habit.category]}</Descriptions.Item>
             <Descriptions.Item label="高发时段">{habit.execTime || '-'}</Descriptions.Item>
             <Descriptions.Item label="高发场景 / 触发点">{habit.execPlace || '-'}</Descriptions.Item>
-            <Descriptions.Item label="替代行动" span={2}>
+            <Descriptions.Item label="替代行动" span="filled">
               {habit.stackAfter || '-'}
             </Descriptions.Item>
           </Descriptions>
@@ -525,7 +525,7 @@ export default function HabitDetail() {
             </Descriptions.Item>
             <Descriptions.Item label="执行时间">{habit.execTime || '-'}</Descriptions.Item>
             <Descriptions.Item label="执行地点">{habit.execPlace || '-'}</Descriptions.Item>
-            <Descriptions.Item label="习惯叠加" span={2}>
+            <Descriptions.Item label="习惯叠加" span="filled">
               {habit.stackAfter || '-'}
             </Descriptions.Item>
           </Descriptions>
@@ -583,7 +583,7 @@ export default function HabitDetail() {
                   style={{ maxHeight: 420, overflowY: 'auto', paddingTop: 8 }}
                   items={checkins.slice(0, 60).map((c) => ({
                     color: c.isCompleted ? 'green' : 'red',
-                    children: (
+                    content: (
                       <Space orientation="vertical" size={0}>
                         <Space size={6} wrap>
                           <Typography.Text strong>{c.checkDate}</Typography.Text>

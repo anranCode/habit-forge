@@ -81,6 +81,17 @@ export default function HabitFormPage() {
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
 
+  // 同一路由下仅 query 变化（例如类型选择页点了「戒断坏习惯」，或表单里点「换一种类型」）
+  // 组件不会重新挂载，useState 初始值不会重算，这里跟随 URL 同步，避免点了没反应
+  useEffect(() => {
+    if (isEdit) return
+    if (queryType === 'BAD' || queryType === 'GOOD') {
+      setHabitType(queryType)
+    } else if (!queryType) {
+      setHabitType(null)
+    }
+  }, [queryType, isEdit])
+
   const category = Form.useWatch('category', form) ?? (habitType === 'BAD' ? 'LIFE' : 'HEALTH')
   const frequencyType = Form.useWatch('frequencyType', form) ?? 'DAILY'
   const pomodoroEnabled = Form.useWatch('pomodoroEnabled', form)
@@ -301,7 +312,7 @@ export default function HabitFormPage() {
               type="info"
               showIcon
               style={{ marginBottom: 16 }}
-              message="戒断记录怎么用"
+              title="戒断记录怎么用"
               description="每天记录它出现了几次、分别在什么时间。0 次 = 今天忍住了，记为连续戒断一天；出现 1 次及以上会如实记录（当日打卡撤销）。趋势图会展示近 7/14/30 天的变化与高发时段。"
             />
           )}

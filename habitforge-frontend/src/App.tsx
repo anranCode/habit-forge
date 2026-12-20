@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { App as AntApp, ConfigProvider, Spin } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
+import { App as CapacitorApp } from '@capacitor/app'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import AppLayout from '@/components/AppLayout'
@@ -73,6 +75,35 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  /**
+   * 安卓返回手势 / 返回键：按站内历史层级「返回上一级」。
+   * Capacitor 8 原生层默认不拦截返回键，不注册监听时右滑会直接退出 App。
+   * React Router 会把层级写在 history.state.idx（根页面为 0）：
+   * - idx > 0 → history.back()，走上一级页面
+   * - idx === 0 → 退到后台（minimizeApp），而不是杀掉进程直接退出
+   */
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let handle: PluginListenerHandle | undefined
+    let disposed = false
+    void CapacitorApp.addListener('backButton', () => {
+      const state = window.history.state as { idx?: number } | null
+      const idx = typeof state?.idx === 'number' ? state.idx : 0
+      if (idx > 0) {
+        window.history.back()
+      } else {
+        void CapacitorApp.minimizeApp()
+      }
+    }).then((h) => {
+      if (disposed) void h.remove()
+      else handle = h
+    })
+    return () => {
+      disposed = true
+      void handle?.remove()
+    }
+  }, [])
+
   return (
     <ConfigProvider
       locale={zhCN}
